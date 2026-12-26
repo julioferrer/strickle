@@ -42,3 +42,21 @@ node tools/crosscheck_dump.mjs out/major.json "C E G"
 out/venv/bin/python tools/crosscheck3d.py out/major.json 90 14 16    # 2m = 0, 4, 8, 12
 out/venv/bin/python tools/crosscheck3d.py out/major.json 60 10 12    # 2m = 0, 6, 12
 ```
+
+## Sound: decay rates and contact time (protocol items 4 and 5)
+Measured values and pass marks were committed before this code existed (502b069). Run `npm run decay` and `npm run contact`.
+
+**Decay rates: FAILED as fixed in advance.** 8 of 12 partials within a factor of 2; all 12 were needed. Worst: the D6 bell's nominal, 5.3 times
+too fast. What did work: with no fitted radiation parameter the model reproduces the uneven pattern of the D5 bell, where the nominal dies fast,
+the twelfth slowly and the upper octave fast.
+
+**Contact time: 2 of 3 within 30%, so this FAILED too.** No fitted number anywhere. 1.2 m bell: 2.5 ms against 3.5. 0.20 m bell: 0.94 against 0.8.
+0.43 m bell: 1.85 ms from first touch to last, against 1.0 to 1.3. The model has the clapper touch twice there; time actually touching is 1.31 ms.
+
+**Likely reason for both (found afterwards, so it is an explanation and not a pass).** We scaled one large-bell shape down. Real small bells are cast
+much heavier for their size: mass over diameter cubed is 550 kg/m3 at 1.2 m, 742 at 0.43 m and 962 at 0.20 m in Fletcher's table. With the wall 1.4 times
+thicker, all six partials of the D6 bell fall between 1.05 and 1.9 times the measured rate (`tools/decay-why.mjs`). With the wall 1.3 times thicker the 0.43 m bell weighs
+61 kg (real: 59) and its contact time passes, and so does the 0.20 m bell. The 1.2 m bell needs no thickening, and fails with it.
+Prime and tierce of D5 stay about twice too fast whatever the thickness. That is unexplained.
+
+**Metal loss** is the one fitted number: 4e-5 on these bells. The instrument uses 1e-4, labelled empirical, because published figures for real bells are higher.
