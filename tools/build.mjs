@@ -1,4 +1,4 @@
-// npm run build -> dist/strickle.html: one file, no dependencies, no network. Modules become functions; workers and the audio code travel as text.
+// npm run build -> dist/strickle.html: one file, no dependencies, no network. Modules become functions, and so do the worker and the audio code: host.js turns them back into text for a worker, or calls them in the page.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { resolve, dirname } from 'node:path'; import { packAtlas } from '../src/core/atlas.js';
 export function bundle(entry) {
   const order = [], seen = new Map(), IMPORT = /^import \{([^}]*)\} from '([^']+)';?/gm, wanted = new Map();
@@ -7,8 +7,8 @@ export function bundle(entry) {
   for (const f of order) { const { src, deps } = seen.get(f), body = src.replace(IMPORT, '').replace(/^export (?=(async )?(const|let|function|class)\b)/gm, ''); if (/^(import|export) /m.test(body)) throw new Error('unsupported import or export in ' + f); out += `const ${id(f)} = (() => {\n${deps.map(([t, ns]) => `const { ${ns.join(', ')} } = ${id(t)};`).join('\n')}\n${body}\nreturn { ${[...(wanted.get(f) ?? [])].join(', ')} };\n})();\n`; }
   return out;
 }
-const at = p => new URL('../src/app/' + p, import.meta.url).pathname, text = s => JSON.stringify(s).replace(/<\//g, '<\\/').replace(/\u2028|\u2029/g, '');
+const at = p => new URL('../src/app/' + p, import.meta.url).pathname, plain = s => { if (/<\/script|<!--/i.test(s)) throw new Error('code would end the script tag'); return s; };
 const atlas = JSON.stringify(packAtlas(JSON.parse(readFileSync(new URL('../data/atlas/atlas.json', import.meta.url)))));
-const js = `const ATLAS_DATA = ${atlas}, WORKER_SRC = ${text(bundle(at('worker.js')))}, SYNTH_SRC = ${text(readFileSync(at('synth.js'), 'utf8'))};\n${bundle(at('main.js')).replace(/<\/script/g, '<\\/script')}`;
+const js = `const ATLAS_DATA = ${atlas}, WORKER_MAIN = ${plain(`function (self) {\n${bundle(at('worker.js'))}\n}`)}, SYNTH_MAIN = ${plain(`function (AudioWorkletProcessor, registerProcessor, sampleRate) {\n${readFileSync(at('synth.js'), 'utf8')}\n}`)};\n${bundle(at('main.js')).replace(/<\/script/g, '<\\/script')}`;
 const html = readFileSync(at('index.html'), 'utf8').replace('/*STYLE*/', () => readFileSync(at('style.css'), 'utf8')).replace('/*SCRIPT*/', () => js);
 mkdirSync('dist', { recursive: true }); writeFileSync('dist/strickle.html', html); console.log(`dist/strickle.html  ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);

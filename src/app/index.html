@@ -28,13 +28,20 @@
     <div class="seg tabs" role="tablist">
       <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
     </div>
-    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas></div>
+    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
+      <p class="key"><button type="button" id="walk">Take a walk</button><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells, same notes</span><span id="been"></span></p>
+      <details><summary>How to read this map</summary>
+        <p>Every bell here has the same main tone. Going right raises its second tone, going up raises its third. So each point is a chord of three notes.</p>
+        <p>Many shapes can ring the same chord. The map keeps the plainest one we could find, and the land rises with how far even that one departs from an ordinary bell: how much its shape is bent, and how far its lowest and highest main tones have slipped from their octaves.</p>
+        <p>Below the shoreline the second and third tones change places, so it mirrors the land above.</p>
+        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell with walls that could be cast. What a chord costs you is the rest of the bell.</p>
+      </details></div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
-    <form id="ask">
+    <div class="ask" id="ask">
       <label for="notes">Name a chord</label>
-      <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="submit" id="find">Find its bell</button></div>
+      <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="button" id="find">Find its bell</button></div>
       <div class="chips" id="chips"></div>
-    </form>
+    </div>
     <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
     <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
     </div>

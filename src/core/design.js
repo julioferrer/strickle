@@ -3,7 +3,7 @@
 // as the shape changes, so "second mode of n = 2" is a continuous label even when the mode's character changes.
 import { BellSolver, BRONZE } from './fem.js';
 import { shapeGradient } from './gradient.js';
-import { mesh, foldMargin, crosses, NS, NT } from './profile.js';
+import { mesh, sample, foldMargin, crosses, NS, NT } from './profile.js';
 
 const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
 
@@ -17,6 +17,7 @@ export const LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wa
 /** Could this wall be cast at all? '' if so, else the first reason: 'thin', 'thick', 'bend' (folds too sharply), 'size' (absurd height or width), 'cross' (runs into itself). */
 export function castable(pts, slack = 0) {
   for (const [i, [r, z, h]] of pts.entries()) { if (h < LIMITS.hMin * (1 - slack)) return 'thin'; if (h > LIMITS.hMax * (1 + slack)) return 'thick'; if (r > .8 || z < -.25 || z > 1.6 || (i < pts.length - 1 && r < .03)) return 'size'; }
+  for (let i = 1; i < 60; i++) { const h = sample(pts, i / 60)[2]; if (h < LIMITS.hMin * (.99 - slack)) return 'thin'; if (h > LIMITS.hMax * (1.01 + slack)) return 'thick'; }   // the curve can dip between the points
   return foldMargin(pts, 160) < LIMITS.fold - .1 * slack ? 'bend' : crosses(pts) ? 'cross' : '';
 }
 const worstOf = (c, W) => Math.max(...c.map((x, i) => W[i] === 1 ? Math.abs(x) : 0));
@@ -72,12 +73,12 @@ export function solveLinear(A, b) {                                         // C
 }
 /** `near`: shape numbers to stay close to; `muEnd`: how firmly, once on target.
  *  target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
-export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5 } = {}) {
+export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
-    const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
+    const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > flat * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
     c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });

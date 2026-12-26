@@ -62,7 +62,7 @@ Frequencies were never affected.
 
 ## Second opinion from the exported file (criterion C7, 26 Dec 2026)
 Five very different bells from the Atlas were exported as STL. `tools/stl_section.py` reads only the triangles: it checks that every edge is shared by two of them, finds the
-cut wall and builds its own grid. `tools/crosscheck3d.py` then solves it as a 3D solid in scikit-fem, sharing no code with ours. All 25 tones agree within 6.2 cents (limit 10),
+cut wall and builds its own grid. `tools/crosscheck3d.py` then solves it as a 3D solid in scikit-fem, sharing no code with ours. All 25 tones agree within 4.3 cents (limit 10; it was 6.2 on five bells of the first Atlas, before the map was remade),
 23 of them within 3. Nearly all differences have the sign of a 3D mesh that isn't quite converged: refining the first bell moved the gap from -12 to -1 cent.
-The mesh used for all five was fixed after that first bell and before the other four were run. Raw output: `second-opinion.txt`.
+The mesh was fixed after that first bell, before the other four were run, and not changed since. Raw output: `second-opinion.txt`.
 This shows the arithmetic is right. It says nothing about whether real bronze behaves like the model; that is criterion C2.

@@ -1,17 +1,18 @@
 import { castable, PARTIALS } from '../core/design.js';
-import { parseChord, chordName, placements, midiToHz, hzToMidi, noteName } from '../core/chord.js';
+import { spellChord, parseChord, chordName, placements, midiToHz, hzToMidi, noteName } from '../core/chord.js';
 import { mesh, massOf, sizeOf, sample, foldMargin } from '../core/profile.js';
 import { strike, strikeShape, rigidCompliance, soundBow, IRON } from '../core/strike.js';
 import { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } from '../core/ring.js';
 import { BRONZE } from '../core/fem.js';
 import { BellView } from './view.js';
+import { startWorker, startSynth, how } from './host.js';
 import { unpackAtlas } from '../core/atlas.js';
-import { AtlasMap, TOWNS } from './map.js';
+import { AtlasMap, TOWNS, townName } from './map.js';
 import { solid, stl, svgBoards, dxfBoards } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
-const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend' }, stats = window.strickle = { lag: [], S };
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend' }, stats = window.strickle = { lag: [], S, how };
 const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
 let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
 
@@ -21,8 +22,7 @@ function audio() {
   if (ready) { if (ctx.state !== 'running') ctx.resume(); return ready; }
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* only Safari has it */ }
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); ctx.resume();
-  return ready = ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(SYNTH_SRC))   // a blob is refused when the page is opened as a local file
-    .then(() => { node = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); node.connect(ctx.destination); stats.ctx = ctx; stats.node = node; tune(); }).catch(e => { say('This browser could not start the sound: ' + e.message, true); });
+  return ready = startSynth(ctx, SYNTH_MAIN).then(n => { node = n; node.connect(ctx.destination); stats.ctx = ctx; stats.node = node; tune(); }).catch(e => { say('This browser could not start the sound: ' + e.message, true); });
 }
 /** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
 const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
@@ -41,7 +41,7 @@ async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } =
 }
 
 // ---- solving, in workers
-const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })), mk = f => { const w = new Worker(url); w.onmessage = e => f(e.data, w); w.onerror = e => say('The solver stopped: ' + e.message, true); return w; };
+const mk = (f, fail = why => say('The solver stopped: ' + why, true)) => startWorker(WORKER_MAIN, f, fail);
 const live = mk(m => { if (m.type === 'quick') onQuick(m); else if (m.type === 'full') onFull(m); else if (m.gen === S.gen) say('This shape can\'t be solved. Try undo.', true); });
 const pool = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, () => { const w = mk((m, me) => { onRad(m); feed(me); }); w.idle = true; return w; }); let jobs = [], fix = new Map(), pending = 0;
 const feed = w => { const j = jobs.shift(); w.idle = !j; if (j) w.postMessage(j); };
@@ -109,9 +109,9 @@ function pull(g, dr, dz) {                                                 // ne
   return g.from.map(([r, z, h], i) => { const u = w(i) / norm; if (S.mode === 'thick') { const e = g.side * d * u; return [i === n ? 0 : r + g.n[0] * d * u / 2, z + g.n[1] * d * u / 2, h + e]; } return g.t < .06 || g.t > .94 ? [i === n ? 0 : r + dr * u, z + dz * u, h] : [i === n ? 0 : r + g.n[0] * d * u, z + g.n[1] * d * u, h]; });
 }
 const canvas = $('bell'), local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let down = null;
-canvas.onpointerdown = e => { if (down) return; const [x, y] = local(e), w = view.nearWall(x, y); audio(); canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, x, y, wall: w.dist < 30 && x > view.w / 2 - 8 ? w : null }; e.preventDefault(); };
+canvas.onpointerdown = e => { if (down) return; stroll(false); const [x, y] = local(e), w = view.nearWall(x, y); audio(); canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, x, y, wall: w.dist < 30 && x > view.w / 2 - 8 ? w : null }; e.preventDefault(); };
 canvas.onpointermove = e => {
-  if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
+  if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; slideTo = null; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
   const q = view.toSection(x, y), dr = q[0] - grab.at[0], dz = q[1] - grab.at[1]; let lo = 0, hi = 1, p = pull(grab, dr, dz), stop = false; if (!ok(p)) { stop = true; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(pull(grab, dr * m, dz * m))) lo = m; else hi = m; } p = pull(grab, dr * lo, dz * lo); }
   say(stop ? 'That is as far as we let a wall go. Thinner, thicker or sharper bends are hard to cast.' : S.mode === 'thick' ? 'Thicker walls usually ring higher.' : 'The sound is being worked out again as you drag.', stop); shape(p, { settle: false }); facts(); const now = performance.now(); if (now - grab.last > 1000) { if (!grab.last || amp(key(2, 1), now) < .3 * (S.sol?.modes.find(m => m.n === 2 && m.k === 1)?.last || 1) || now - grab.last > 1600) { grab.last = now; ring({ speed: .5 }); } }
 };
@@ -121,7 +121,7 @@ canvas.onpointerup = canvas.onpointercancel = e => {
   if (e.type === 'pointercancel') return; const o = view.pickOutside(d.x, d.y); tap = { x: d.x, y: d.y, t: performance.now() }; ring(o ? { t: Math.min(.97, o.t), a: o.a, tapped: true } : { tapped: true });
 };
 let nudgeTimer = 0; canvas.onkeydown = e => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); return; } const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || morph) return; e.preventDefault();
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); return; } const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || morph) return; slideTo = null; e.preventDefault();
   if (d[1]) { const i = GRIPS.indexOf(keyed); keyed = GRIPS[Math.max(0, Math.min(2, i < 0 ? 0 : i + d[1]))]; say('Left and right arrows move the wall here.'); wake(); return; }
   keyed ??= GRIPS[0]; if (!nudgeTimer) remember(); const g = { t: keyed, n: normal(S.pts, keyed), side: 1, from: S.pts }, up = g.n[1] > Math.abs(g.n[0]), p = pull(g, up ? 0 : d[0] * .006, up ? d[0] * .006 : 0); if (ok(p)) { shape(p, { settle: false }); facts(); } else say('That is as far as we let a wall go.', true); clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => { nudgeTimer = 0; S.after = () => { ring(); reshaped(); }; shape(S.pts); }, 350);
 };
@@ -138,8 +138,8 @@ function go(pts, D, asked, done, soft = S.soft) {
   const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
 }
 let designer = null, job = 0;
-$('ask').onsubmit = e => {
-  e.preventDefault(); audio(); let notes; try { notes = parseChord($('notes').value || $('notes').placeholder); if (notes.some(n => n < 24 || n > 108)) throw new Error('Strickle finds bells between C1 and C8'); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = $('notes').placeholder; $('notes').blur();
+function ask() {                                                           // not a form: sandboxed viewers ignore those
+  audio(); let notes; try { notes = parseChord($('notes').value || $('notes').placeholder); if (notes.some(n => n < 24 || n > 108)) throw new Error('Strickle finds bells between C1 and C8'); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = $('notes').placeholder; $('notes').blur();
   if (designer) designer.terminate(); slideTo = null; const text = $('notes').value, me = ++job, was = { ...snap(S.pts) }; $('find').disabled = true;
   typed = new Map(); if (!chordName(text)) text.trim().split(/[\s,]+/).forEach((t, i) => typed.set(notes[i], noteName(notes[i]).replace(/^[^-\d]+/, t.replace(/-?\d+$/, '').replace(/#/g, '♯').replace(/^(.)(b+)$/, (_, a, b) => a + '♭'.repeat(b.length)).replace(/^./, c => c.toUpperCase()))));
   const names = notes.map(label).join(' '); say(`Looking for a bell that rings ${names}.`);
@@ -148,8 +148,9 @@ $('ask').onsubmit = e => {
     go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${names}, but it would be heavier than any bell people ring today.` : `This one should ring ${names}, the outlined tones. A bell always adds others.`, r.off > 5)); } });
   designer.postMessage({ type: 'design', job: me, places: placements(notes) });
 };
-for (const c of ['C4 E G', 'Am', 'C4 E♭ G♭', 'Dsus4', 'C4 F♯ B']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('notes').value = c; $('ask').requestSubmit(); }; $('chips').append(b); }
-$('undo').onclick = () => { const u = S.undo.pop(); if (!u) return; $('undo').disabled = !S.undo.length; audio(); typed = u.typed; go(u.pts, u.D, u.asked, () => say('Back to the bell before.'), u.soft); };
+$('find').onclick = ask; $('notes').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !$('find').disabled) { e.preventDefault(); ask(); } };
+for (const c of ['C4 E G', 'Am', 'C4 E♭ G♭', 'Dsus4', 'C4 F♯ B']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('notes').value = c; ask(); }; $('chips').append(b); }
+$('undo').onclick = () => { const u = S.undo.pop(); if (!u) return; $('undo').disabled = !S.undo.length; audio(); slideTo = null; stroll(false); typed = u.typed; go(u.pts, u.D, u.asked, () => say('Back to the bell before.'), u.soft); };
 
 // ---- sliders
 const DMIN = .12, DMAX = 3, sizeToSlider = D => 1000 * Math.log(D / DMIN) / Math.log(DMAX / DMIN); $('size').value = sizeToSlider(S.D);
@@ -161,42 +162,56 @@ $('hard').oninput = () => { slide(); S.soft = .001 * 1000 ** ($('hard').value / 
 let atlas = null, map = null, slideTo = null, homeHz = 440;
 /** Where the present bell belongs: its second and third tones in semitones above the main one. */
 const place = () => { if (!S.sol) return null; const f = (n, k) => S.sol.modes.find(o => o.n === n && o.k === k)?.f, p = f(2, 1); return [12 * Math.log2(f(3, 0) / p), 12 * Math.log2(f(3, 1) / p)]; };
-function chart() { if (!map || $('atlas').hidden) return; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); map.draw({ you: place(), finger: slideTo?.sea ? slideTo.finger : null, prime: p && Math.round(hzToMidi(p.f / S.D)), label }); }
-const WHY = ['No bell found out here. The two tones get in each other\'s way: as one moves, it pushes the other.', 'No bell found out here. The wall would have to be thinner than can be cast.', 'No bell found out here. The wall would have to be too thick to cast.', 'No bell found out here. The wall would have to bend too sharply.', 'No bell found out here. The only shapes that come close are too tall, too wide or run into themselves.'], CRACK = 'A crack in the land. The bells on its two sides are shaped quite differently, and no smooth path between them was found that keeps the tones. Slide on to cross.';
+const rootName = m => label(m).replace(/[\u2212-]?\d+$/, ''), been = new Set((() => { try { return JSON.parse(localStorage.getItem('strickle-been') ?? '[]'); } catch { return []; } })());
+function chart() { if (!map || $('atlas').hidden) return; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1), me = place(); map.draw({ you: me && (slideTo?.on ? slideTo.on[0] > slideTo.on[1] : S.flip) ? [me[1], me[0]] : me, finger: slideTo?.sea ? slideTo.finger : null, prime: p && Math.round(hzToMidi(p.f / S.D)), label, root: rootName, been }); }
+const NOBELL = 'We found no bell here that could be cast.', KIN = ['An everyday bell', 'A slightly odd bell', 'An odd bell', 'A strange bell', 'A very strange bell'], kin = s => KIN[[.35, .75, 1.3, 2].filter(v => s >= v).length];
+/** What to say about a place: the notes, their name if they have one, and what the bell gives up for them. */
+function tell(m) {
+  const p = Math.round(hzToMidi(homeHz)), t = TOWNS.find(t => Math.hypot(t[0] - Math.min(m.x, m.y), t[1] - Math.max(m.x, m.y)) < .2), whole = [m.x, m.y].every(v => Math.abs(v - Math.round(v)) < .12), tones = [0, Math.round(m.x), Math.round(m.y)].map(v => p + v); typed = t ? spellChord(p + t[3], [...tones, p - 12, p + 12]) : new Map(); const names = [0, m.x, m.y].sort((a, b) => a - b).map(v => label(Math.round(p + v))).join(' ');
+  const lost = m.cents[4], slip = Math.abs(lost) < 70 ? '' : ` Its octave has slipped ${Math.abs(lost) < 150 ? 'a semitone' : `${(Math.abs(lost) / 100).toFixed(0)} semitones`} ${lost < 0 ? 'flat' : 'sharp'}.`, crack = m.crack ? ' On this line two quite different bells ring the same notes.' : '';
+  return `${t ? `${townName(t, p, rootName)}: ${names}.` : whole ? `${names}.` : `Near ${names}, in between the keys.`} ${kin(m.strange)}.${crack || slip}`;
+}
+const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => been.has(t.join())).length} of ${TOWNS.length} named places rung` : ''; };
 function openMap(on) {
+  if (!on) stroll(false);
   $('atlas').hidden = !on; $('make').hidden = on; $('tabMap').setAttribute('aria-selected', String(on)); $('tabMake').setAttribute('aria-selected', String(!on)); document.body.classList.toggle('atlas', on); if (!on) return;
-  if (!atlas) { atlas = unpackAtlas(ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); chart(); say('Every point on the land is a bell. Slide your finger to travel.');
+  if (!atlas) { atlas = unpackAtlas(ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
 }
 $('tabMake').onclick = () => openMap(false); $('tabMap').onclick = () => openMap(true);
-function travel(x, y) {                                                    // aim for (x, y), or the last land on the way there
+function travel(x, y) {                                                    // aim for (x, y), or the last bell on the way there
   let m = atlas.at(x, y), sea = !m; const from = slideTo?.on ?? place() ?? [3, 7]; if (m) slideTo.on = [x, y]; else { let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const u = (lo + hi) / 2, q = [from[0] + (x - from[0]) * u, from[1] + (y - from[1]) * u], a = atlas.at(...q); if (a) { lo = u; m = a; slideTo.on = q; } else hi = u; } }
-  slideTo.sea = sea; slideTo.finger = [x, y]; if (m) slideTo.m = m;
-  if (sea) { const { x0, y0, step, nx, ny } = atlas, i = Math.max(0, Math.min(nx - 1, Math.round((x - x0) / step))), j = Math.max(0, Math.min(ny - 1, Math.round((y - y0) / step))); say(atlas.fault(x, y) ? CRACK : WHY[atlas.why[i + j * nx] ?? 0] ?? WHY[0]); }
-  else { const near = TOWNS.map(t => [Math.hypot(t[0] - x, t[1] - y), t]).sort((a, b) => a[0] - b[0])[0], p = Math.round(hzToMidi(homeHz)); say(near[0] < .3 ? `${near[1][2][0].toUpperCase() + near[1][2].slice(1)}: ${[0, near[1][0], near[1][1]].map(v => label(p + v)).join(' ')}.` : near[0] < 2 ? `Near ${near[1][2]}, in between the notes.` : 'Open country, in between the notes.'); }
-  if (!slideTo.running) { slideTo.running = true; slideTo.rang = 0; glide(slideTo); }
+  slideTo.sea = sea; slideTo.finger = [x, y]; if (m) slideTo.m = m; say(sea || !m ? NOBELL : tell(m));
+  if (!slideTo.running) { slideTo.running = true; slideTo.rang = slideTo.pace ? performance.now() : 0; glide(slideTo); }
 }
 function glide(me) {
-  if (slideTo !== me) return; const m = me.m; if (!m) { me.running = false; return; } const D = m.f1 / homeHz, a = .3; let gap = Math.abs(Math.log(D / S.D)); const p = S.pts.map((c, i) => c.map((v, k) => { const d = m.pts[i][k] - v; gap = Math.max(gap, Math.abs(d)); return v + d * a; })); S.D *= (D / S.D) ** a; $('size').value = sizeToSlider(S.D);
+  if (slideTo !== me) return; const m = me.m; if (!m) { me.running = false; return; } const D = m.f1 / homeHz, a = me.pace ?? .3; let gap = Math.abs(Math.log(D / S.D)); const p = S.pts.map((c, i) => c.map((v, k) => { const d = m.pts[i][k] - v; gap = Math.max(gap, Math.abs(d)); return v + d * a; })); S.D *= (D / S.D) ** a; $('size').value = sizeToSlider(S.D);
   const now = performance.now(), arrived = gap < 4e-4; if (!arrived) { if (foldMargin(p, 96) > .05) shape(p, { settle: false }); else S.pts = p; facts(); if (now - me.rang > 750) { me.rang = now; ring({ speed: .6 }); } }
-  if (arrived && me.up) { slideTo = null; S.D = D; S.after = () => ring(); shape(m.pts); facts(); chart(); return; } if (arrived) { me.running = false; chart(); return; } requestAnimationFrame(() => glide(me));
+  if (arrived && me.up) { slideTo = null; S.flip = me.on[0] > me.on[1]; const t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...me.on), t[1] - Math.max(...me.on)) < .05); if (t && !been.has(t.join())) { been.add(t.join()); try { localStorage.setItem('strickle-been', JSON.stringify([...been])); } catch { /* private window */ } tally(); } S.D = D; S.after = () => ring(); shape(m.pts); facts(); chart(); return; } if (arrived) { me.running = false; chart(); return; } requestAnimationFrame(() => glide(me));
 }
 const mapXY = e => { const r = $('map').getBoundingClientRect(), [x, y] = map.at(e.clientX - r.left, e.clientY - r.top); return [Math.max(atlas.x0, Math.min(atlas.x1, x)), Math.max(atlas.y0, Math.min(atlas.y1, y))]; };
-function depart() { morph = null; S.after = null; remember(); S.asked = null; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); } const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null }; }
+function depart(keep = true) { morph = null; S.after = null; if (keep) { remember(); stroll(false); } S.asked = null; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); } const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p && !slideTo) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null, on: slideTo?.on }; }
 $('map').onpointerdown = e => { if (!S.sol) return; audio(); depart(); slideTo.id = e.pointerId; $('map').setPointerCapture(e.pointerId); travel(...mapXY(e)); e.preventDefault(); $('map').focus({ preventScroll: true }); };
 $('map').onpointermove = e => { if (slideTo?.id === e.pointerId && !slideTo.up) travel(...mapXY(e)); };
-const land = () => { const s = slideTo; if (!s) return; const at = s.on; if (at && !s.sea) { const t = TOWNS.find(t => Math.hypot(t[0] - at[0], t[1] - at[1]) < .35 && atlas.at(t[0], t[1])); if (t) travel(t[0], t[1]); } s.up = true; s.sea = false; if (!s.running) { s.running = true; glide(s); } };
+const land = () => { const s = slideTo; if (!s) return; const at = s.on; if (at && !s.sea) { const w = at[0] > at[1], t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...at), t[1] - Math.max(...at)) < .4 && atlas.at(t[0], t[1])); if (t) travel(...(w ? [t[1], t[0]] : t.slice(0, 2))); } s.up = true; s.sea = false; if (!s.running) { s.running = true; glide(s); } };
 $('map').onpointerup = $('map').onpointercancel = e => { if (slideTo?.id === e.pointerId) land(); };
-$('map').onkeydown = e => { const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || !S.sol) return; e.preventDefault(); audio(); const p = slideTo?.on ?? place(); depart(); slideTo.on = p; travel(Math.round((p[0] + d[0]) * 1), Math.round((p[1] + d[1]) * 1)); const sea = slideTo.sea; land(); if (sea) chart(); };
+// A walk: the bell travels from chord to chord by itself, over one unmoving main tone.
+const WALK = [[3, 7], [3, 8], [5, 8], [5, 9], [4, 7], [4, 11], [4, 9], [2, 7], [3, 7], [7, 15], [7, 16], [4, 7]]; let walking = 0;
+function stroll(on) {
+  clearTimeout(walking); walking = 0; $('walk').textContent = on ? 'Stop' : 'Take a walk'; if (!on) return; audio(); let i = 0;
+  const next = () => { if (i === WALK.length) { stroll(false); return; } depart(i === 0); $('walk').textContent = 'Stop'; slideTo.pace = .11; travel(...WALK[i++]); land(); chart(); walking = setTimeout(next, i === 1 ? 1500 : 2300); }; next();
+}
+$('walk').onclick = () => { if (S.sol) stroll(!walking); };
+$('map').onkeydown = e => { const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || !S.sol) return; e.preventDefault(); audio(); const here = place(), p = slideTo?.on ?? (S.flip ? [here[1], here[0]] : here); depart(); slideTo.on = p; travel(Math.round((p[0] + d[0]) * 1), Math.round((p[1] + d[1]) * 1)); const sea = slideTo.sea; land(); if (sea) chart(); };
 new ResizeObserver(() => { if (map && !$('atlas').hidden) { map.resize(); chart(); } }).observe($('map'));
 new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
 function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
 const took = t => { $('took').textContent = t; }; $('foundry').ontoggle = spec;
-function save(data, type, ext) { const s = sizeOf(S.pts, S.D), name = `strickle-${five().slice(1, 4).map(n => n[0].replace('♯', 's').replace('♭', 'b')).join('-')}-${(100 * s.mouth).toFixed(0)}cm.${ext}`, a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); took(`Saved ${name}`); }
+function save(data, type, ext) { const s = sizeOf(S.pts, S.D), name = `strickle-${five().slice(1, 4).map(n => n[0].replace('♯', 's').replace('♭', 'b')).join('-')}-${(100 * s.mouth).toFixed(0)}cm.${ext}`, a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); took(`Saving ${name}. If nothing arrives, open Strickle in a browser window of its own.`); }
 const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PARTIALS.map((p, i) => `${p.name} ${five()[i].join(' ')}`).join(', ')} (calculated).`, `Mouth ${(1000 * s.mouth).toFixed(0)} mm, height ${(1000 * s.height).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} in bell bronze. No top fitting drawn.`, 'Boards are 1.5% oversize for shrinkage. Print at 100%; the finished wall is at true size.']; };
 $('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
 $('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };
 $('getDxf').onclick = () => { if (S.sol) save(dxfBoards(S.pts, S.D), 'image/vnd.dxf', 'dxf'); };
-$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }); w.onerror = e => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + e.message); }; w.postMessage({ type: 'sound', pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
+$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
 hardText(); shape(S.pts); facts();
