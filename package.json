@@ -1,2 +1,4 @@
-{ "name": "strickle", "version": "0.0.1", "private": true, "type": "module",
-  "scripts": { "spike": "node spikes/00-feasibility/t1.mjs" } }
+{
+  "name": "strickle", "version": "0.0.1", "private": true, "type": "module",
+  "scripts": { "test": "node --test test/", "validate": "node tools/validate.mjs", "infer": "node tools/infer-perrin.mjs", "spike": "node spikes/00-feasibility/t1.mjs" }
+}
