@@ -12,3 +12,6 @@ for (const c of ['C4 G4 E5', 'E4 C4 G4', 'C3 E3 G3 B3 D4', 'C4 G3 E4', 'C4 C5', 
   r.asked.forEach((m, i) => { if (m !== null) assert.ok(Math.abs(1200 * Math.log2(f[i] / f[k]) - 100 * (m - r.asked[k])) < 4); });
   for (let i = 0; i <= 500; i++) assert.ok(sample(r.pts, i / 500)[2] > .014);
 });
+test('a major chord bell keeps its strike note in tune (was more than a semitone flat)', () => {
+  const r = designNotes(placements(parseChord('C4 E G'))), f = partialsFine(r.pts, 1, undefined, 7), n = f[4] / 2, off = (x, h) => Math.abs(1200 * Math.log2(x / h / n)); assert.ok(r.off < 2); assert.ok(off(f[5], 3) < 60 && off(f[6], 4) < 40, `${off(f[5], 3)} ${off(f[6], 4)}`);
+});

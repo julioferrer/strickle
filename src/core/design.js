@@ -8,16 +8,22 @@ import { mesh, foldMargin, NS, NT } from './profile.js';
 const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
 
 export const PARTIALS = [{ name: 'hum', n: 2, k: 0 }, { name: 'prime', n: 2, k: 1 }, { name: 'tierce', n: 3, k: 0 }, { name: 'quint', n: 3, k: 1 }, { name: 'nominal', n: 4, k: 0 }];
+/** Twelfth and upper octave. With the nominal they set the strike note, so chord bells steer them too, gently: harmonics 3 and 4 of half the nominal. */
+export const UPPER = [{ name: 'twelfth', n: 5, k: 0 }, { name: 'upper octave', n: 6, k: 0 }];
+const ALL = [...PARTIALS, ...UPPER], HARMONIES = [2, 3, 4, 5, 6], MANY = n => n < 4 ? 2 : 1;
+export const withUpper = t => t[4] === null ? t : [...t.slice(0, 5), t[4] + 7.01955, t[4] + 12];
 export const BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];
 export const LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wall in mouth diameters: 16 mm to 105 mm at 1 m. fold: see foldMargin
+const worstOf = c => Math.max(...c.slice(0, 5).map(Math.abs));               // the upper two are wishes, not promises
+const SOFT = .1;                                                          // .03 leaves a major bell's strike note a semitone flat, .3 is slow and bends shapes further
 const SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h
 
 const solver = new BellSolver(NS, NT);
 let fine = null;
 /** Partials on the converged mesh. Slower; use for anything reported to a person. */
-export function partialsFine(pts, D = 1, mat = BRONZE) {
+export function partialsFine(pts, D = 1, mat = BRONZE, count = 5) {
   fine ??= new BellSolver(...FINE); const g = mesh(pts, D, ...FINE); fine.assemble(g.R, g.Z, mat);
-  const m = [2, 3, 4].map(n => fine.modes(n, n === 4 ? 1 : 2, { shiftHz: 60 / D, steps: 18, vectors: false })); return PARTIALS.map(p => m[p.n - 2][p.k].f);
+  const m = HARMONIES.slice(0, count - 2).map(n => fine.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors: false })); return ALL.slice(0, count).map(p => m[p.n - 2][p.k].f);
 }
 // Targets are semitones on any common scale; null leaves a partial free. Errors are measured from a reference partial: the prime, or the first one set.
 export const refOf = target => target[1] !== null ? 1 : target.findIndex(t => t !== null);
@@ -25,15 +31,15 @@ const centsOff = (f, target, k = refOf(target)) => f.map((x, i) => target[i] ===
 export const apply = (q, base = BASE) => base.map((p, i) => [i === base.length - 1 ? 0 : p[0] + SCALE[0] * q[3 * i], p[1] + SCALE[1] * q[3 * i + 1], p[2] * Math.exp(SCALE[2] * q[3 * i + 2])]);
 
 /** Frequencies (Hz) of the five partials for a profile with mouth diameter D metres. */
-export function partials(pts, D = 1, mat = BRONZE, vectors = false) {
+export function partials(pts, D = 1, mat = BRONZE, vectors = false, count = 5) {
   const g = mesh(pts, D); solver.assemble(g.R, g.Z, mat);
-  const m = [2, 3, 4].map(n => solver.modes(n, n === 4 ? 1 : 2, { shiftHz: 60 / D, steps: 18, vectors }));
-  return { grid: g, modes: PARTIALS.map(p => m[p.n - 2][p.k]) };
+  const m = HARMONIES.slice(0, count - 2).map(n => solver.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors }));
+  return { grid: g, modes: ALL.slice(0, count).map(p => m[p.n - 2][p.k]) };
 }
 
 function evaluate(q, target, mu, base, mat, jac) {
   const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;
-  let s; try { s = partials(pts, 1, mat, jac); } catch { return null; }
+  let s; try { s = partials(pts, 1, mat, jac, target.length); } catch { return null; }
   if (s.modes.some(m => !m)) return null;
   const f = s.modes.map(m => m.f), rows = [], r = [], ref = refOf(target), cents = centsOff(f, target);
   let G = null, dM = null;
@@ -43,7 +49,7 @@ function evaluate(q, target, mu, base, mat, jac) {
   }
   const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));
   const C = 1200 / Math.LN2;
-  for (let i = 0; i < 5; i++) if (i !== ref && target[i] !== null) { r.push(cents[i]); if (jac) rows.push(lnf[i].map((v, k) => C * (v - lnf[ref][k]))); }
+  for (let i = 0; i < target.length; i++) if (i !== ref && target[i] !== null) { const w = i < 5 ? 1 : SOFT; r.push(w * cents[i]); if (jac) rows.push(lnf[i].map((v, k) => w * C * (v - lnf[ref][k]))); }
   const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };
   for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start
   for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth
@@ -65,7 +71,7 @@ export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter 
   const MU = 1.5;                                                          // keeps pulling towards smooth and familiar once on target
   let last = Infinity;
   for (; it < maxIter; it++) {
-    const w = Math.max(...c.cents.map(Math.abs)); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
+    const w = worstOf(c.cents); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
     c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });
@@ -78,14 +84,14 @@ export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter 
     if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
     mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true);
   }
-  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: Math.max(...c.cents.map(Math.abs)), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
+  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }
 /** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
 export function descendFine(target, opt = {}) {
   const tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
   for (let round = 0; round < 5; round++) {
     r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
-    const f = partialsFine(r.pts, 1, mat), cents = centsOff(f, target), worst = Math.max(...cents.map(Math.abs));
+    const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents);
     if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };
     if (worst <= 2 * tol) break;
     aim = target.map((t, i) => t === null ? null : t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
@@ -101,14 +107,14 @@ export function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}
 }
 /** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
  *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
-export function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, onTry = null, ...opt } = {}) {
+export function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
   let best = null, tries = 0;
   const attempt = (pl, target, q0) => {
     tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
-    const cents = centsOff(r.f, pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
+    const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
     if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
   };
-  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)); };
+  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };
   for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
   let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
   for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
