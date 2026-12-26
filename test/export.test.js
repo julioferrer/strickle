@@ -14,3 +14,7 @@ test('drawings are full size and well formed', () => {
   const s = svgBoards(BASE, .6, { lines: ['A & B <C>'] }), w = +s.match(/width="([\d.]+)mm"/)[1], vb = s.match(/viewBox="0 0 ([\d.]+)/)[1]; assert.equal(w, +vb); assert.ok(!/NaN|undefined/.test(s)); assert.ok(s.includes('A &amp; B &lt;C&gt;'));
   const d = dxfBoards(BASE, .6).split('\r\n'); assert.equal(d.length % 2, 1); assert.ok(!d.some(v => /NaN|undefined/.test(v))); const xs = d.flatMap((v, i) => i % 2 === 0 && v === '10' ? [+d[i + 1]] : []); const b = boards(BASE, .6); assert.ok(Math.abs(Math.max(...xs) - (2.3 * b.R + Math.max(...b.case.map(p => p[0])))) < .01);
 });
+test('a waist narrower than the shoulder needs a mould in halves, a plain flare does not', async () => {
+  const { clash } = await import('../src/core/export.js'), wall = f => [...Array.from({ length: 10 }, (_, i) => [f(i / 10), .08 * i, .04]), [0, .8, .04]];
+  assert.ok(clash(wall(u => .5 - .25 * u)) < 0); const c = clash(wall(u => .5 - .22 * Math.sin(Math.PI * Math.min(1, u * 1.25)))); assert.ok(c > .05, `waist: ${c}`); assert.ok(Math.abs(clash(wall(u => .5 - .22 * Math.sin(Math.PI * Math.min(1, u * 1.25))), 2) / c - 2) < 1e-9);
+});

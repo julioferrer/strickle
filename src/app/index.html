@@ -29,13 +29,16 @@
     <div class="seg tabs" role="tablist">
       <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
     </div>
-    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
-      <p class="key"><button type="button" id="walk">Take a walk</button><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells, same notes</span><span id="been"></span></p>
+    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><p class="key"><button type="button" id="walk">Take a walk</button><button type="button" id="other" hidden>Hear the other bell</button><span id="been"></span></p>
+      <canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
+      <p class="key"><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells ring this</span><span><i class="halves"></i>mould in halves</span></p>
       <details><summary>How to read this map</summary>
         <p>Every bell here has the same main tone. Going right raises its second tone, going up raises its third. So each point is a chord of three notes.</p>
         <p>Many shapes can ring the same chord. The map keeps the plainest one we could find, and the land rises with how far even that one departs from an ordinary bell: how much its shape is bent, and how far its lowest and highest main tones have slipped from their octaves.</p>
         <p>Below the shoreline the second and third tones change places, so it mirrors the land above.</p>
-        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell with walls that could be cast. What a chord costs you is the rest of the bell.</p>
+        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell whose walls are neither too thin, too thick nor too sharply bent to cast. What a chord costs you is the rest of the bell.</p>
+        <p>The hatched country is harder to make. Those bells have a waist narrower than their shoulders, so the outer mould can't be lowered over the core in one piece. It would have to be made in halves. That is so for about four in ten places, and none of the plain ones.</p>
+        <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
       </details></div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
     <div class="ask" id="ask">
@@ -62,6 +65,7 @@
     <details id="foundry">
       <summary>Take this bell away</summary>
       <p id="spec"></p>
+      <p id="mould"></p>
       <div class="take">
         <button type="button" id="getStl"><b>Solid model</b><span>STL, for 3D printing or milling</span></button>
         <button type="button" id="getSvg"><b>Moulding boards</b><span>SVG, prints at full size</span></button>
@@ -69,12 +73,12 @@
         <button type="button" id="getWav"><b>Its sound</b><span>WAV, 12 seconds</span></button>
       </div>
       <p id="took" role="status"></p>
-      <p>A strickle is a board cut to the outline of a bell. Turned about a post, it scrapes wet loam into a mould: one board for the inside, one for the outside. Bronze is poured into the gap. These boards are drawn 1.5% oversize because bronze shrinks as it cools. Founders each have their own figure, and will add something at the top to hang the bell by.</p>
+      <p>A strickle is a board cut to the outline of a bell. Turned about a post, it scrapes wet loam into a mould: one board for the inside, one for the outside. The outer mould goes over the core and bronze is poured into the gap. These boards are drawn 1.5% oversize because bronze shrinks as it cools. Founders each have their own figure, and will add something at the top to hang the bell by.</p>
       <p>A plastic print has the shape but not the sound. For that it has to be bronze.</p>
     </details>
     <details>
       <summary>What am I hearing?</summary>
-      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the bell stands still for that tone; between them it swings in and out, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
+      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the wall doesn't swing in or out for that tone, though it still slides a little sideways there. Between them it swings, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
       <p>Your ear also makes a single note out of the higher tones, which is why a bell can seem to sing a pitch that no part of it is ringing.</p>
       <p>ct means cents: hundredths of the step from one piano key to the next.</p>
       <h2>What is calculated, and what isn't</h2>

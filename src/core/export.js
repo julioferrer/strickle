@@ -7,6 +7,9 @@ export function outline(pts, D = 1, steps = 96, grow = 1) {
   const out = [], inn = [], k = 1000 * D * grow; for (let i = 0; i <= steps; i++) { const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, end = i === steps, tr = end ? -1 : (b[0] - a[0]) / l, tz = end ? 0 : (b[1] - a[1]) / l; out.push([end ? 0 : k * (r + tz * h / 2), k * (z - tr * h / 2)]); inn.push([end ? 0 : k * (r - tz * h / 2), k * (z + tr * h / 2)]); }
   const lo = Math.min(...out.map(p => p[1]), ...inn.map(p => p[1])); for (const p of [...out, ...inn]) p[1] -= lo; return { out, in: inn };
 }
+/** How far the core stands out past the narrowest part of the outer mould it would have to pass (in units of D; positive means it can't). The outer mould is lowered over the finished core, so nowhere
+ *  may it be narrower than the core is higher up. Where it is, the outer mould has to be made in two halves and closed from the sides. */
+export function clash(pts, D = 1, steps = 60) { const o = outline(pts, 1, steps), top = o.out.reduce((b, p, i) => p[1] > o.out[b][1] ? i : b, 0), O = o.out.slice(0, top + 1).sort((a, b) => a[1] - b[1]), I = o.in.slice().sort((a, b) => a[1] - b[1]); let k = 0, least = Infinity, worst = -Infinity; for (const [r, z] of I) { while (k < O.length && O[k][1] <= z) least = Math.min(least, O[k++][0]); if (k < O.length) worst = Math.max(worst, r - least); } return worst / 1000 * D; }
 /** The solid as an indexed mesh: { V: [[x, y, z]..], F: [[a, b, c]..] }, normals outward, every edge shared by exactly two triangles. */
 export function solid(pts, D = 1, { steps = 96, turns = 144, grow = 1 } = {}) {
   const o = outline(pts, D, steps, grow), ring = [...o.in.slice(0, -1).reverse(), ...o.out.slice(0, -1)], n = ring.length, V = [], F = [];   // from the inner crown down to the lip and up the outside
@@ -33,13 +36,14 @@ const path = P => 'M' + P.map(p => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Full-size drawing: the finished wall, then the core board and the case board drawn larger by the shrinkage. `lines` are printed underneath. */
 export function svgBoards(pts, D = 1, { grow = 1 + SHRINK, lines = [] } = {}) {
-  const B = boards(pts, D, { grow }), w = boards(pts, D, { grow: 1 }), gap = .15 * B.R, pad = .1 * B.R, H = B.high + pad, f = Math.max(4, B.R * .035), W = 3 * B.R + 2 * gap + 2 * pad, X = [0, 1, 2].map(i => pad + i * (B.R + gap)), tall = H + pad + f * (3 + 1.5 * lines.length), n = v => v.toFixed(2);
+  const B = boards(pts, D, { grow }), w = boards(pts, D, { grow: 1 }), gap = .15 * B.R, pad = .1 * B.R, H = B.high + pad, f = Math.max(4, B.R * .035), W = 3 * B.R + 2 * gap + 2 * pad, X = [0, 1, 2].map(i => pad + i * (B.R + gap)), tall = H + pad + f * (5.5 + 1.5 * lines.length), n = v => v.toFixed(2);
   const spin = x => `<path d="M${n(x)} ${n(pad / 2)}V${n(H + pad / 2)}" stroke-dasharray="${n(f)} ${n(f / 3)} ${n(f / 5)} ${n(f / 3)}" class="s"/>`, label = (x, t) => `<text x="${n(x)}" y="${n(H + pad / 2 + 1.4 * f)}" font-size="${n(f)}">${esc(t)}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(tall)}mm" viewBox="0 0 ${n(W)} ${n(tall)}"><style>path{fill:none;stroke:#000;stroke-width:.35}.w{fill:#d9d2c3}.s{stroke:#a33;stroke-width:.25}text{font-family:sans-serif;fill:#000}</style>
 <path class="w" d="${path(flip(w.wall, X[0], H))}"/>${spin(X[0])}${label(X[0], 'Finished wall, cold')}
 <path d="${path(flip(B.core, X[1], H))}"/>${spin(X[1])}${label(X[1], 'Core board: shapes the inside')}
 <path d="${path(flip(B.case, X[2], H))}"/>${spin(X[2])}${label(X[2], 'Case board: shapes the outside')}
 ${lines.map((t, i) => `<text x="${n(pad)}" y="${n(H + pad / 2 + f * (3.2 + 1.5 * i))}" font-size="${n(f * .9)}">${esc(t)}</text>`).join('\n')}
+<path d="M${n(pad)} ${n(tall - f)}h100m-100 ${n(-f * .4)}v${n(f * .8)}m100 0v${n(-f * .8)}"/><text x="${n(pad + 100 + f * .6)}" y="${n(tall - f * .7)}" font-size="${n(f * .9)}">This bar is 100 mm. If it measures anything else on paper, the print is not full size.</text>
 </svg>\n`;
 }
 /** The same three outlines side by side as a plain DXF (R12), one layer each, in mm. */

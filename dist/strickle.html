@@ -38,7 +38,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--verd);outline-o
 .card[aria-pressed=true] span{color:#c5d5cd}
 .sung{font-size:15px;color:var(--dim);min-height:20px}
 [hidden]{display:none!important}.tabs button{flex:1;min-height:40px}.tabs{margin-top:-2px}[aria-selected=true]{background:var(--ink);color:#eef3ef;border-color:var(--ink)}
-#make{display:grid;gap:10px}#map{display:block;width:100%;height:max(220px,min(46dvh,460px));border:1px solid var(--ink);border-radius:3px;touch-action:none;cursor:crosshair}#map:focus-visible{outline:2px solid var(--verd);outline-offset:2px}
+#make{display:grid;gap:10px}#map{display:block;width:100%;height:max(230px,min(100dvh - 492px,460px));border:1px solid var(--ink);border-radius:3px;touch-action:none;cursor:crosshair}#map:focus-visible{outline:2px solid var(--verd);outline-offset:2px}
 .atlas main{grid-template-rows:minmax(262px,1fr) auto}.atlas .sung{display:none}
 .key button{min-height:36px;font-size:15px;margin-right:auto}.key{display:flex;align-items:center;flex-wrap:wrap;gap:2px 16px;margin:6px 0 8px;font-size:14px;color:var(--dim)}.key span{display:flex;align-items:center;gap:6px}.key i{display:inline-block;border-radius:2px}.ramp{width:54px;height:10px;background:linear-gradient(90deg,#769e86,#a0b48c 18%,#cebc84 38%,#c18b56 62%,#965c42 88%,#ece6dc)}.split{width:20px;height:4px;background:#2d2422}
 .ask{display:grid;gap:6px}label{font-size:15px}
@@ -51,9 +51,10 @@ input[type=range]{width:100%;accent-color:var(--verd);height:28px}
 .two{display:flex;gap:8px;margin:8px 0 10px}.two button{min-height:44px;flex:1}#cast{background:var(--verd);border-color:var(--verd);color:#fff}#castOn{display:grid;gap:8px}#beats{list-style:none;padding:0;font-variant-numeric:tabular-nums}#beats b{display:inline-block;width:64px;font-weight:600}#steady{min-height:44px}
 #took:empty{display:none}#took{color:var(--verd)}#spec{font-variant-numeric:tabular-nums}.take{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}.take button{display:grid;gap:1px;padding:8px 10px;text-align:left;font-size:15px;line-height:1.25}.take b{font-weight:600}.take span{font-size:13px;color:var(--dim)}
 details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-height:1.45}summary{min-height:32px;cursor:pointer;font-size:16px}details p{margin:6px 0 10px;max-width:62ch}h2{font-size:16px;font-weight:600;margin-top:12px}
-@media(min-width:700px) and (max-height:520px){main,.atlas main{max-width:none;grid-template:100dvh/minmax(0,1fr) minmax(0,1fr)}.panel{overflow-y:auto;border-top:0;border-left:1px solid var(--line);align-content:start}}
-@media(min-width:900px) and (min-height:521px){main,.atlas main{max-width:none;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(400px,36vw);height:100dvh}.panel{overflow-y:auto;align-content:safe center;border-top:0;border-left:1px solid var(--line);padding:24px}}
-@media(max-width:699px) and (max-height:640px){.atlas main{grid-template-rows:minmax(196px,1fr) auto}.atlas .panel{padding-top:8px;gap:6px}.atlas .card{padding-top:3px;padding-bottom:5px}.atlas .tabs button{min-height:36px}#map{height:max(200px,39dvh)}.atlas .say{font-size:14px;line-height:1.2}}
+.halves{display:inline-block;width:22px;height:11px;border:1px solid var(--ink);background:repeating-linear-gradient(135deg,#c9b08a 0 3px,#6d4f3e 3px 4px)}#other:not([hidden])~#been{display:none}.key i.ramp{width:40px}
+@media(min-width:700px) and (max-height:520px){main,.atlas main{max-width:none;grid-template:100dvh/minmax(0,1fr) minmax(0,1fr)}.panel{overflow-y:auto;border-top:0;border-left:1px solid var(--line);align-content:start}#map{height:max(220px,min(60dvh,460px))}}
+@media(min-width:900px) and (min-height:521px){main,.atlas main{max-width:none;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(400px,36vw);height:100dvh}.panel{overflow-y:auto;align-content:safe center;border-top:0;border-left:1px solid var(--line);padding:24px}#map{height:max(220px,min(46dvh,460px))}}
+@media(max-width:699px) and (max-height:700px){.atlas main{grid-template-rows:minmax(196px,1fr) auto}.atlas .panel{padding-top:8px;gap:6px}.atlas .card{padding-top:3px;padding-bottom:5px}.atlas .tabs button{min-height:36px}#map{height:max(210px,100dvh - 408px)}.key{margin:2px 0 4px;gap:0 12px;font-size:13px}.key button{min-height:34px}.atlas .say{font-size:14px;line-height:1.2}}
 </style>
 </head>
 <body>
@@ -76,13 +77,16 @@ details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-hei
     <div class="seg tabs" role="tablist">
       <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
     </div>
-    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
-      <p class="key"><button type="button" id="walk">Take a walk</button><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells, same notes</span><span id="been"></span></p>
+    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><p class="key"><button type="button" id="walk">Take a walk</button><button type="button" id="other" hidden>Hear the other bell</button><span id="been"></span></p>
+      <canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
+      <p class="key"><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells ring this</span><span><i class="halves"></i>mould in halves</span></p>
       <details><summary>How to read this map</summary>
         <p>Every bell here has the same main tone. Going right raises its second tone, going up raises its third. So each point is a chord of three notes.</p>
         <p>Many shapes can ring the same chord. The map keeps the plainest one we could find, and the land rises with how far even that one departs from an ordinary bell: how much its shape is bent, and how far its lowest and highest main tones have slipped from their octaves.</p>
         <p>Below the shoreline the second and third tones change places, so it mirrors the land above.</p>
-        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell with walls that could be cast. What a chord costs you is the rest of the bell.</p>
+        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell whose walls are neither too thin, too thick nor too sharply bent to cast. What a chord costs you is the rest of the bell.</p>
+        <p>The hatched country is harder to make. Those bells have a waist narrower than their shoulders, so the outer mould can't be lowered over the core in one piece. It would have to be made in halves. That is so for about four in ten places, and none of the plain ones.</p>
+        <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
       </details></div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
     <div class="ask" id="ask">
@@ -109,6 +113,7 @@ details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-hei
     <details id="foundry">
       <summary>Take this bell away</summary>
       <p id="spec"></p>
+      <p id="mould"></p>
       <div class="take">
         <button type="button" id="getStl"><b>Solid model</b><span>STL, for 3D printing or milling</span></button>
         <button type="button" id="getSvg"><b>Moulding boards</b><span>SVG, prints at full size</span></button>
@@ -116,12 +121,12 @@ details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-hei
         <button type="button" id="getWav"><b>Its sound</b><span>WAV, 12 seconds</span></button>
       </div>
       <p id="took" role="status"></p>
-      <p>A strickle is a board cut to the outline of a bell. Turned about a post, it scrapes wet loam into a mould: one board for the inside, one for the outside. Bronze is poured into the gap. These boards are drawn 1.5% oversize because bronze shrinks as it cools. Founders each have their own figure, and will add something at the top to hang the bell by.</p>
+      <p>A strickle is a board cut to the outline of a bell. Turned about a post, it scrapes wet loam into a mould: one board for the inside, one for the outside. The outer mould goes over the core and bronze is poured into the gap. These boards are drawn 1.5% oversize because bronze shrinks as it cools. Founders each have their own figure, and will add something at the top to hang the bell by.</p>
       <p>A plastic print has the shape but not the sound. For that it has to be bronze.</p>
     </details>
     <details>
       <summary>What am I hearing?</summary>
-      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the bell stands still for that tone; between them it swings in and out, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
+      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the wall doesn't swing in or out for that tone, though it still slides a little sideways there. Between them it swings, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
       <p>Your ear also makes a single note out of the higher tones, which is why a bell can seem to sing a pitch that no part of it is ringing.</p>
       <p>ct means cents: hundredths of the step from one piano key to the next.</p>
       <h2>What is calculated, and what isn't</h2>
@@ -1701,10 +1706,10 @@ function openAtlas(d) {
     if (y < x - 1e-9) return null; if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) return null; const [i, a] = inside((x - x0) / step, nx), [j, b] = inside((y - y0) / step, ny), id = i + j * nx, dg = j - i === shift, w = corners(a, Math.max(b, dg ? a : 0), dg), ids = [id, id + 1, id + nx, id + nx + 1], p = patches[id];
     if (!p) return ids.some((k, s) => w[s] > 1e-9 && !good(k)) ? null : { C: ids.map(k => cells[k]), w }; const m = p.n + 1, [s, e] = inside(a * p.n, m), [t, f] = inside(b * p.n, m), k = s + t * m, dp = dg && s === t, C = [k, k + 1, k + m, k + m + 1].map(q => p.cells[q]), v = corners(e, Math.max(f, dp ? e : 0), dp);
     if (!p.bad.has(s + t * p.n) && !C.some((c, q) => v[q] > 1e-9 && !c)) return { C, w: v };
-    let best = -1; for (let q = 0; q < 4; q++) if (C[q] && !(dp && q === 1) && (best < 0 || v[q] > v[best])) best = q; return best < 0 ? null : { C, w: [0, 1, 2, 3].map(q => q === best ? 1 : 0), crack: true, x: x0 + (i + (s + best % 2) / p.n) * step, y: y0 + (j + (t + (best >> 1)) / p.n) * step };   // on a crack: the nearest surveyed bell, as it is
+    let best = -1; for (let q = 0; q < 4; q++) if (C[q] && !(dp && q === 1) && (best < 0 || v[q] > v[best])) best = q; if (best < 0) return null; let other = null, far = 0; for (let q = 0; q < 4; q++) if (C[q] && q !== best && !(dp && q === 1)) { const A = apply(C[best][0]), B = apply(C[q][0]), d = Math.max(...A.map((a, k) => Math.hypot(a[0] - B[k][0], a[1] - B[k][1]))); if (d > far) { far = d; other = { pts: B, f1: C[q][4], strange: C[q][3], cents: C[q][1] }; } } return { C, other, far, w: [0, 1, 2, 3].map(q => q === best ? 1 : 0), crack: true, x: x0 + (i + (s + best % 2) / p.n) * step, y: y0 + (j + (t + (best >> 1)) / p.n) * step };   // on a crack: the nearest surveyed bell, as it is
   };
   /** What the map says at (x, y): { q, pts, x, y (what it rings), cents [hum..], strange, f1, crack, swapped }, or null where no bell was found. Below the diagonal the two notes change places. */
-  const at = (x, y) => { const swapped = y < x, r = swapped ? find(y, x) : find(x, y); if (!r) return null; const u = r.x ?? Math.min(x, y), v = r.y ?? Math.max(x, y); return { ...blend(r.C, r.w), x: swapped ? v : u, y: swapped ? u : v, crack: !!r.crack, swapped }; }, crack = (x, y) => !!(y < x ? find(y, x) : find(x, y))?.crack;
+  const at = (x, y) => { const swapped = y < x, r = swapped ? find(y, x) : find(x, y); if (!r) return null; const u = r.x ?? Math.min(x, y), v = r.y ?? Math.max(x, y); return { ...blend(r.C, r.w), x: swapped ? v : u, y: swapped ? u : v, crack: !!r.crack, other: r.other, far: r.far, swapped }; }, crack = (x, y) => !!(y < x ? find(y, x) : find(x, y))?.crack;
   /** Is (x, y) on the paper at all? Below the diagonal only where its mirror image is. */
   const on = (x, y) => { const a = Math.min(x, y), b = Math.max(x, y); return a >= x0 && a <= x1 && b >= y0 && b <= y1; };
   return { ...d, patches, good, at, crack, on, X: i => x0 + i * step, Y: j => y0 + j * step };
@@ -1732,60 +1737,6 @@ const stopped = c => c?.[5] ? 1 + ['thin', 'thick', 'bend', 'size', 'cross'].ind
 return { unpackAtlas };
 })();
 const m13 = (() => {
-
-// Draws the Atlas: every place is a pair of notes, height = strangeness of the least strange bell that rings them. Below the diagonal the same two notes swap places, drawn as a reflection.
-/** Places with a name: second tone, third tone, what they make, and how far the root of that chord lies from the main tone. Order = who gets a label first when they crowd. */
-const TOWNS = [[4, 7, 'major', 0], [3, 7, 'minor', 0], [7, 12, 'fifth and octave', 0, '5th'], [7, 16, 'major, wide', 0], [4, 11, 'major seventh', 0, 'maj7'], [0, 12, 'octave', 0], [5, 10, 'two fourths', 0, '4ths'], [7, 14, 'two fifths', 0, '5ths'], [4, 10, 'seventh', 0, '7'], [3, 10, 'minor seventh', 0, 'm7'], [5, 7, 'sus4', 0], [2, 7, 'sus2', 0], [3, 6, 'diminished', 0, 'dim'], [4, 8, 'augmented', 0, 'aug'], [3, 8, 'major', 8], [5, 9, 'major', 5], [4, 9, 'minor', 9], [5, 8, 'minor', 5], [-3, 4, 'minor', -3], [-4, 3, 'major', -4], [7, 15, 'minor, wide', 0], [12, 19, 'octave and twelfth', 0, '12th'], [12, 16, 'major, open', 0], [4, 19, 'major, very wide', 0], [3, 19, 'minor, very wide', 0], [2, 4, 'whole tones', 0], [1, 2, 'cluster', 0], [6, 12, 'tritone', 0]];
-/** "A minor", "F♯ dim": the chord by name, given the main tone. `short` for the map. */
-const townName = (t, prime, root, short = false) => `${root(prime + t[3])} ${(short && t[4] || t[2])}`;
-const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ramp = [[0, [118, 158, 134]], [.18, [160, 180, 140]], [.38, [206, 188, 132]], [.62, [193, 139, 86]], [.88, [150, 92, 66]], [1, [236, 230, 220]]], tint = v => { for (let i = 1; i < ramp.length; i++) if (v <= ramp[i][0]) return mixc(ramp[i - 1][1], ramp[i][1], (v - ramp[i - 1][0]) / (ramp[i][0] - ramp[i - 1][0])); return ramp.at(-1)[1]; };
-class AtlasMap {
-  constructor(canvas, atlas) { this.c = canvas; this.a = atlas; this.g = canvas.getContext('2d'); this.fields(); this.cracks(); }
-  fields() {                                                              // land (0..1) and height on the survey grid, both halves
-    const { nx, ny, cells, X, Y, x0, y0, step } = this.a, N = nx * ny, land = this.land = new Float32Array(N), hi = this.hi = new Float32Array(N).fill(-1);
-    for (let k = 0; k < N; k++) { const x = X(k % nx), y = Y(Math.floor(k / nx)), a = Math.min(x, y), b = Math.max(x, y), id = Math.round((a - x0) / step) + Math.round((b - y0) / step) * nx; if (this.a.on(x, y) && this.a.good(id)) { land[k] = 1; hi[k] = cells[id][3]; } }
-    for (let p = 0; p < 6; p++) for (let k = 0; k < N; k++) if (hi[k] < 0) { const o = [k - 1, k + 1, k - nx, k + nx].filter(q => hi[q] >= 0); if (o.length) hi[k] = o.reduce((s, q) => s + hi[q], 0) / o.length; } this.base = 0; this.top = 2.6;
-  }
-  /** Smooth sampling (cubic B-spline), for the look of the relief only; the bells themselves are blended as surveyed. */
-  smooth(F, u, v) { const { nx, ny } = this.a, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], A = w(a), B = w(b); let s = 0; for (let y = 0; y < 4; y++) { const o = Math.min(ny - 1, Math.max(0, j - 1 + y)) * nx; let r = 0; for (let x = 0; x < 4; x++) r += A[x] * F[o + Math.min(nx - 1, Math.max(0, i - 1 + x))]; s += B[y] * r; } return s; }
-  /** Cracks as a soft mask, four samples to a survey square, so that they draw as lines and not as steps. */
-  cracks() { const { nx, ny, x0, y0, step } = this.a, w = this.cw = 4 * (nx - 1), h = this.ch = 4 * (ny - 1), M = new Float32Array(w * h), O = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) M[i + j * w] = this.a.crack(x0 + (i + .5) * step / 4, y0 + (j + .5) * step / 4) ? 1 : 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) s += M[Math.min(w - 1, Math.max(0, i + a)) + Math.min(h - 1, Math.max(0, j + b)) * w] * (a ? 1 : 2) * (b ? 1 : 2) / 16; O[i + j * w] = s; } this.cm = O; }
-  crack(u, v) { const w = this.cw, h = this.ch, x = Math.min(w - 1.001, Math.max(0, u * w - .5)), y = Math.min(h - 1.001, Math.max(0, v * h - .5)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, k = i + j * w, m = this.cm; return Math.max(0, Math.min(1, (((m[k] * (1 - a) + m[k + 1] * a) * (1 - b) + (m[k + w] * (1 - a) + m[k + w + 1] * a) * b) - .3) / .1)); }
-  bil(F, u, v) { const { nx, ny } = this.a, i = Math.min(nx - 2, Math.max(0, Math.floor(u))), j = Math.min(ny - 2, Math.max(0, Math.floor(v))), a = Math.min(1, Math.max(0, u - i)), b = Math.min(1, Math.max(0, v - j)), k = i + j * nx; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b; }
-  resize() { const r = this.c.getBoundingClientRect(); if (!r.width || (r.width === this.w && r.height === this.h)) return; this.w = r.width; this.h = r.height; this.d = Math.min(2, devicePixelRatio || 1); this.c.width = Math.round(r.width * this.d); this.c.height = Math.round(r.height * this.d); this.paint(); }
-  px(x, y) { const { x0, x1, y0, y1 } = this.a; return [(x - x0) / (x1 - x0) * this.w, this.h - (y - y0) / (y1 - y0) * this.h]; }
-  at(px, py) { const { x0, x1, y0, y1 } = this.a; return [x0 + px / this.w * (x1 - x0), y0 + (this.h - py) / this.h * (y1 - y0)]; }
-  paint() {
-    const W = this.c.width, H = this.c.height, { nx, ny } = this.a, im = this.g.createImageData(W, H), hf = new Float32Array(W * H), lf = new Float32Array(W * H), rng = this.top - this.base, { x0, x1, y0, y1 } = this.a;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W * (nx - 1), v = (1 - y / H) * (ny - 1), k = y * W + x; hf[k] = (this.smooth(this.hi, u, v) - this.base) / rng; lf[k] = this.bil(this.land, u, v); }
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const k = y * W + x, L = k - (x ? 1 : 0), R = k + (x < W - 1 ? 1 : 0), U = k - (y ? W : 0), D = k + (y < H - 1 ? W : 0), gx = hf[R] - hf[L], gy = hf[D] - hf[U]; let c;
-      const px = x0 + x / W * (x1 - x0), py = y0 + (1 - y / H) * (y1 - y0), t = hf[k] / .1, fr = Math.abs(t - Math.round(t)), g = Math.hypot(gx, gy) / 2 / .1 + 1e-6, sh = Math.max(-.3, Math.min(.3, (gx + gy) * W * .05)), line = Math.max(0, 1 - fr / g / .8) * (Math.round(t) % 5 ? .14 : .32);
-      if (lf[k] >= .5) { c = tint(hf[k]).map(v => v * (1 + sh) * (1 - line)); const f = this.crack(x / W, 1 - y / H); if (f) c = mixc(c, [38, 30, 28], .86 * f); } else c = [112, 145, 150];
-      const deep = px - py; if (deep > 0) { const rip = Math.max(0, Math.sin((px + py) * 9 + 5 * Math.sin(deep * 3.1)) - .55) * Math.max(.25, 1 - deep / 5); c = mixc(mixc(c, [104, 140, 146], .58), [226, 236, 234], rip * .3); }
-      const shore = Math.abs(deep) / (x1 - x0) * W / 1.4; if (shore < 1.5) c = mixc(c, [21, 48, 43], .8 * Math.min(1, 1.5 - shore)); im.data.set([c[0], c[1], c[2], 255], 4 * k);
-    }
-    this.im = im;
-  }
-  /** you: [x, y] of the present bell; prime: MIDI of its main tone; label: number -> note name; root: the same without the octave; been: names of places already rung. */
-  draw({ you, finger, prime, label, root, been }) {
-    const { g, d } = this; if (!this.im) return; g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(this.im, 0, 0); g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle'; const halo = (t, x, y, size, col = '#15302b', w = 400) => { g.font = `${w} ${size}px Optima,Candara,"Noto Sans",sans-serif`; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(235,240,232,.72)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
-    const taken = you ? [this.px(...you)].map(([a, b]) => [a - 12, b - 12, a + 12, b + 12]) : [], hit = (r, from = 0) => r[0] < 2 || r[2] > this.w - 2 || taken.some((q, i) => i >= from && r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
-    if (prime !== undefined) { const { x0, x1, y0, y1 } = this.a; for (let j = Math.ceil(y0) + 2; j < y1; j += 3) { const b = this.px(x0, j)[1]; taken.push([0, b - 7, 24, b + 7]); } for (let i = Math.ceil(x0) + 1; i < x1; i += 2) { const [a] = this.px(i, y0); taken.push([a - 13, this.h - 17, a + 13, this.h]); } }
-    this.seen ??= TOWNS.filter(t => this.a.at(t[0], t[1])); const dot = ([a, b], done) => { g.beginPath(); g.arc(a, b, 3, 0, 7); g.fillStyle = done ? '#a9591c' : '#eef3ef'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = '#15302b'; g.stroke(); };
-    g.font = '400 13px Optima,Candara,"Noto Sans",sans-serif'; for (const town of this.seen) {      // a place appears only if its name fits
-      const t = townName(town, prime ?? 69, root, true), [a, b] = this.px(town[0], town[1]), w = g.measureText(t).width, spot = [a - 4, b - 4, a + 4, b + 4]; if (hit(spot, you ? 1 : 0)) continue;
-      for (const [al, dx, dy] of [['left', 7, 0], ['right', -7, 0], ['center', 0, -13], ['center', 0, 13]]) { const l = al === 'left' ? a + dx : al === 'right' ? a + dx - w : a - w / 2, r = [l - 2, b + dy - 7, l + w + 2, b + dy + 7]; if (hit(r)) continue; taken.push(r, spot); g.textAlign = al; halo(t, a + dx, b + dy, 13); dot([a, b], been?.has(town.join())); break; }
-    }
-    if (prime !== undefined) { const { x0, x1, y0, y1 } = this.a; g.textAlign = 'center'; for (let i = Math.ceil(x0) + 1; i < x1; i += 2) { const [a] = this.px(i, y0); halo(label(prime + i), a, this.h - 9, 12, '#24453f'); } g.textAlign = 'left'; for (let j = Math.ceil(y0) + 2; j < y1; j += 3) halo(label(prime + j), 4, this.px(x0, j)[1], 12, '#24453f'); }
-    if (finger) { const [a, b] = this.px(...finger); g.beginPath(); g.arc(a, b, 17, 0, 7); g.lineWidth = 1.5; g.strokeStyle = '#8c2f1b'; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]); }
-    if (you) { const [a, b] = this.px(...you), x = Math.max(7, Math.min(this.w - 7, a)), y = Math.max(7, Math.min(this.h - 7, b)); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#a9591c'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f6f3ea'; g.stroke(); g.lineWidth = 1; g.strokeStyle = '#15302b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); }
-  }
-}
-
-return { AtlasMap, TOWNS, townName };
-})();
-const m14 = (() => {
 const { sample } = m2;
 // Files for the workshop: a closed solid (STL), the cut wall and the two sweeping boards that give a mould its shape (SVG, DXF). All in millimetres.
 
@@ -1796,6 +1747,9 @@ function outline(pts, D = 1, steps = 96, grow = 1) {
   const out = [], inn = [], k = 1000 * D * grow; for (let i = 0; i <= steps; i++) { const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, end = i === steps, tr = end ? -1 : (b[0] - a[0]) / l, tz = end ? 0 : (b[1] - a[1]) / l; out.push([end ? 0 : k * (r + tz * h / 2), k * (z - tr * h / 2)]); inn.push([end ? 0 : k * (r - tz * h / 2), k * (z + tr * h / 2)]); }
   const lo = Math.min(...out.map(p => p[1]), ...inn.map(p => p[1])); for (const p of [...out, ...inn]) p[1] -= lo; return { out, in: inn };
 }
+/** How far the core stands out past the narrowest part of the outer mould it would have to pass (in units of D; positive means it can't). The outer mould is lowered over the finished core, so nowhere
+ *  may it be narrower than the core is higher up. Where it is, the outer mould has to be made in two halves and closed from the sides. */
+function clash(pts, D = 1, steps = 60) { const o = outline(pts, 1, steps), top = o.out.reduce((b, p, i) => p[1] > o.out[b][1] ? i : b, 0), O = o.out.slice(0, top + 1).sort((a, b) => a[1] - b[1]), I = o.in.slice().sort((a, b) => a[1] - b[1]); let k = 0, least = Infinity, worst = -Infinity; for (const [r, z] of I) { while (k < O.length && O[k][1] <= z) least = Math.min(least, O[k++][0]); if (k < O.length) worst = Math.max(worst, r - least); } return worst / 1000 * D; }
 /** The solid as an indexed mesh: { V: [[x, y, z]..], F: [[a, b, c]..] }, normals outward, every edge shared by exactly two triangles. */
 function solid(pts, D = 1, { steps = 96, turns = 144, grow = 1 } = {}) {
   const o = outline(pts, D, steps, grow), ring = [...o.in.slice(0, -1).reverse(), ...o.out.slice(0, -1)], n = ring.length, V = [], F = [];   // from the inner crown down to the lip and up the outside
@@ -1822,13 +1776,14 @@ const path = P => 'M' + P.map(p => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Full-size drawing: the finished wall, then the core board and the case board drawn larger by the shrinkage. `lines` are printed underneath. */
 function svgBoards(pts, D = 1, { grow = 1 + SHRINK, lines = [] } = {}) {
-  const B = boards(pts, D, { grow }), w = boards(pts, D, { grow: 1 }), gap = .15 * B.R, pad = .1 * B.R, H = B.high + pad, f = Math.max(4, B.R * .035), W = 3 * B.R + 2 * gap + 2 * pad, X = [0, 1, 2].map(i => pad + i * (B.R + gap)), tall = H + pad + f * (3 + 1.5 * lines.length), n = v => v.toFixed(2);
+  const B = boards(pts, D, { grow }), w = boards(pts, D, { grow: 1 }), gap = .15 * B.R, pad = .1 * B.R, H = B.high + pad, f = Math.max(4, B.R * .035), W = 3 * B.R + 2 * gap + 2 * pad, X = [0, 1, 2].map(i => pad + i * (B.R + gap)), tall = H + pad + f * (5.5 + 1.5 * lines.length), n = v => v.toFixed(2);
   const spin = x => `<path d="M${n(x)} ${n(pad / 2)}V${n(H + pad / 2)}" stroke-dasharray="${n(f)} ${n(f / 3)} ${n(f / 5)} ${n(f / 3)}" class="s"/>`, label = (x, t) => `<text x="${n(x)}" y="${n(H + pad / 2 + 1.4 * f)}" font-size="${n(f)}">${esc(t)}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}mm" height="${n(tall)}mm" viewBox="0 0 ${n(W)} ${n(tall)}"><style>path{fill:none;stroke:#000;stroke-width:.35}.w{fill:#d9d2c3}.s{stroke:#a33;stroke-width:.25}text{font-family:sans-serif;fill:#000}</style>
 <path class="w" d="${path(flip(w.wall, X[0], H))}"/>${spin(X[0])}${label(X[0], 'Finished wall, cold')}
 <path d="${path(flip(B.core, X[1], H))}"/>${spin(X[1])}${label(X[1], 'Core board: shapes the inside')}
 <path d="${path(flip(B.case, X[2], H))}"/>${spin(X[2])}${label(X[2], 'Case board: shapes the outside')}
 ${lines.map((t, i) => `<text x="${n(pad)}" y="${n(H + pad / 2 + f * (3.2 + 1.5 * i))}" font-size="${n(f * .9)}">${esc(t)}</text>`).join('\n')}
+<path d="M${n(pad)} ${n(tall - f)}h100m-100 ${n(-f * .4)}v${n(f * .8)}m100 0v${n(-f * .8)}"/><text x="${n(pad + 100 + f * .6)}" y="${n(tall - f * .7)}" font-size="${n(f * .9)}">This bar is 100 mm. If it measures anything else on paper, the print is not full size.</text>
 </svg>\n`;
 }
 /** The same three outlines side by side as a plain DXF (R12), one layer each, in mm. */
@@ -1846,7 +1801,65 @@ function zipOne(name, data) {
   const e = d + 46 + n; v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, 46 + n, true); v.setUint32(e + 16, d, true); return out;
 }
 
-return { solid, stl, svgBoards, dxfBoards, zipOne };
+return { clash, solid, stl, svgBoards, dxfBoards, zipOne };
+})();
+const m14 = (() => {
+const { clash } = m13;
+
+// Draws the Atlas: every place is a pair of notes, height = strangeness of the least strange bell that rings them. Below the diagonal the same two notes swap places, drawn as a reflection.
+/** Places with a name: second tone, third tone, what they make, and how far the root of that chord lies from the main tone. Order = who gets a label first when they crowd. */
+const TOWNS = [[4, 7, 'major', 0], [3, 7, 'minor', 0], [7, 12, 'fifth and octave', 0, '5th'], [7, 16, 'major, wide', 0], [4, 11, 'major seventh', 0, 'maj7'], [0, 12, 'octave', 0], [5, 10, 'two fourths', 0, '4ths'], [7, 14, 'two fifths', 0, '5ths'], [4, 10, 'seventh', 0, '7'], [3, 10, 'minor seventh', 0, 'm7'], [5, 7, 'sus4', 0], [2, 7, 'sus2', 0], [3, 6, 'diminished', 0, 'dim'], [4, 8, 'augmented', 0, 'aug'], [3, 8, 'major', 8], [5, 9, 'major', 5], [4, 9, 'minor', 9], [5, 8, 'minor', 5], [-3, 4, 'minor', -3], [-4, 3, 'major', -4], [7, 15, 'minor, wide', 0], [12, 19, 'octave and twelfth', 0, '12th'], [12, 16, 'major, open', 0], [4, 19, 'major, very wide', 0], [3, 19, 'minor, very wide', 0], [2, 4, 'whole tones', 0], [1, 2, 'cluster', 0], [6, 12, 'tritone', 0]];
+/** "A minor", "F♯ dim": the chord by name, given the main tone. `short` for the map. */
+const townName = (t, prime, root, short = false) => `${root(prime + t[3])} ${(short && t[4] || t[2])}`;
+const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ramp = [[0, [118, 158, 134]], [.18, [160, 180, 140]], [.38, [206, 188, 132]], [.62, [193, 139, 86]], [.88, [150, 92, 66]], [1, [236, 230, 220]]], tint = v => { for (let i = 1; i < ramp.length; i++) if (v <= ramp[i][0]) return mixc(ramp[i - 1][1], ramp[i][1], (v - ramp[i - 1][0]) / (ramp[i][0] - ramp[i - 1][0])); return ramp.at(-1)[1]; };
+/** Strangeness at the top of the colour scale. Few places are stranger. */
+const TALL = 5.5;
+class AtlasMap {
+  constructor(canvas, atlas) { this.c = canvas; this.a = atlas; this.g = canvas.getContext('2d'); this.fields(); this.cracks(); }
+  fields() {                                                              // land (0..1) and height on the survey grid, both halves
+    const { nx, ny, cells, X, Y, x0, y0, step } = this.a, N = nx * ny, land = this.land = new Float32Array(N), hi = this.hi = new Float32Array(N).fill(-1), mould = this.mould = new Float32Array(N);
+    for (let k = 0; k < N; k++) { const x = X(k % nx), y = Y(Math.floor(k / nx)), a = Math.min(x, y), b = Math.max(x, y), id = Math.round((a - x0) / step) + Math.round((b - y0) / step) * nx; if (this.a.on(x, y) && this.a.good(id)) { land[k] = 1; hi[k] = (Math.max(0, cells[id][3]) / TALL) ** .7; mould[k] = clash(this.a.at(x, y).pts, 1, 40) > 0 ? 1 : 0; } }
+    for (let p = 0; p < 6; p++) for (let k = 0; k < N; k++) if (hi[k] < 0) { const o = [k - 1, k + 1, k - nx, k + nx].filter(q => hi[q] >= 0); if (o.length) hi[k] = o.reduce((s, q) => s + hi[q], 0) / o.length; } this.base = 0; this.top = 1;
+  }
+  /** Smooth sampling (cubic B-spline), for the look of the relief only; the bells themselves are blended as surveyed. */
+  smooth(F, u, v) { const { nx, ny } = this.a, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], A = w(a), B = w(b); let s = 0; for (let y = 0; y < 4; y++) { const o = Math.min(ny - 1, Math.max(0, j - 1 + y)) * nx; let r = 0; for (let x = 0; x < 4; x++) r += A[x] * F[o + Math.min(nx - 1, Math.max(0, i - 1 + x))]; s += B[y] * r; } return s; }
+  /** Cracks as a soft mask, four samples to a survey square, so that they draw as lines and not as steps. */
+  cracks() { const { nx, ny, x0, y0, step } = this.a, w = this.cw = 4 * (nx - 1), h = this.ch = 4 * (ny - 1), M = new Float32Array(w * h), O = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) M[i + j * w] = this.a.crack(x0 + (i + .5) * step / 4, y0 + (j + .5) * step / 4) ? 1 : 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) s += M[Math.min(w - 1, Math.max(0, i + a)) + Math.min(h - 1, Math.max(0, j + b)) * w] * (a ? 1 : 2) * (b ? 1 : 2) / 16; O[i + j * w] = s; } this.cm = O; }
+  crack(u, v) { const w = this.cw, h = this.ch, x = Math.min(w - 1.001, Math.max(0, u * w - .5)), y = Math.min(h - 1.001, Math.max(0, v * h - .5)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, k = i + j * w, m = this.cm; return Math.max(0, Math.min(1, (((m[k] * (1 - a) + m[k + 1] * a) * (1 - b) + (m[k + w] * (1 - a) + m[k + w + 1] * a) * b) - .3) / .1)); }
+  bil(F, u, v) { const { nx, ny } = this.a, i = Math.min(nx - 2, Math.max(0, Math.floor(u))), j = Math.min(ny - 2, Math.max(0, Math.floor(v))), a = Math.min(1, Math.max(0, u - i)), b = Math.min(1, Math.max(0, v - j)), k = i + j * nx; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + nx] * (1 - a) + F[k + nx + 1] * a) * b; }
+  resize() { const r = this.c.getBoundingClientRect(); if (!r.width || (r.width === this.w && r.height === this.h)) return; this.w = r.width; this.h = r.height; this.d = Math.min(2, devicePixelRatio || 1); this.c.width = Math.round(r.width * this.d); this.c.height = Math.round(r.height * this.d); this.paint(); }
+  px(x, y) { const { x0, x1, y0, y1 } = this.a; return [(x - x0) / (x1 - x0) * this.w, this.h - (y - y0) / (y1 - y0) * this.h]; }
+  at(px, py) { const { x0, x1, y0, y1 } = this.a; return [x0 + px / this.w * (x1 - x0), y0 + (this.h - py) / this.h * (y1 - y0)]; }
+  paint() {
+    const W = this.c.width, H = this.c.height, { nx, ny } = this.a, im = this.g.createImageData(W, H), hf = new Float32Array(W * H), lf = new Float32Array(W * H), rng = this.top - this.base, { x0, x1, y0, y1 } = this.a;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W * (nx - 1), v = (1 - y / H) * (ny - 1), k = y * W + x; hf[k] = (this.smooth(this.hi, u, v) - this.base) / rng; lf[k] = this.bil(this.land, u, v); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = y * W + x, L = k - (x ? 1 : 0), R = k + (x < W - 1 ? 1 : 0), U = k - (y ? W : 0), D = k + (y < H - 1 ? W : 0), gx = hf[R] - hf[L], gy = hf[D] - hf[U]; let c;
+      const px = x0 + x / W * (x1 - x0), py = y0 + (1 - y / H) * (y1 - y0), t = hf[k] / .1, fr = Math.abs(t - Math.round(t)), g = Math.hypot(gx, gy) / 2 / .1 + 1e-6, sh = Math.max(-.3, Math.min(.3, (gx + gy) * W * .05)), line = Math.max(0, 1 - fr / g / .8) * (Math.round(t) % 5 ? .14 : .32);
+      if (lf[k] >= .5) { c = tint(hf[k]).map(v => v * (1 + sh) * (1 - line)); const f = this.crack(x / W, 1 - y / H); if (f) c = mixc(c, [38, 30, 28], .86 * f); } else c = [112, 145, 150];
+      const sm = this.bil(this.mould, x / W * (nx - 1), (1 - y / H) * (ny - 1)), hatch = ((x + y) / this.d) % 7 < 1.1; if (sm > .5 && hatch) c = mixc(c, [60, 38, 30], .34); if (Math.abs(sm - .5) < .11 && lf[k] >= .5) c = mixc(c, [60, 38, 30], .55);
+      const deep = px - py; if (deep > 0) { const rip = Math.max(0, Math.sin((px + py) * 9 + 5 * Math.sin(deep * 3.1)) - .55) * Math.max(.25, 1 - deep / 5); c = mixc(mixc(c, [104, 140, 146], .58), [226, 236, 234], rip * .3); }
+      const shore = Math.abs(deep) / (x1 - x0) * W / 1.4; if (shore < 1.5) c = mixc(c, [21, 48, 43], .8 * Math.min(1, 1.5 - shore)); im.data.set([c[0], c[1], c[2], 255], 4 * k);
+    }
+    this.im = im;
+  }
+  /** you: [x, y] of the present bell; prime: MIDI of its main tone; label: number -> note name; root: the same without the octave; been: names of places already rung. */
+  draw({ you, finger, prime, label, root, been }) {
+    const { g, d } = this; if (!this.im) return; g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(this.im, 0, 0); g.setTransform(d, 0, 0, d, 0, 0); g.textBaseline = 'middle'; const halo = (t, x, y, size, col = '#15302b', w = 400) => { g.font = `${w} ${size}px Optima,Candara,"Noto Sans",sans-serif`; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(235,240,232,.72)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
+    const taken = you ? [this.px(...you)].map(([a, b]) => [a - 12, b - 12, a + 12, b + 12]) : [], hit = (r, from = 0) => r[0] < 2 || r[2] > this.w - 2 || taken.some((q, i) => i >= from && r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    if (prime !== undefined) { const { x0, x1, y0, y1 } = this.a; for (let j = Math.ceil(y0) + 2; j < y1; j += 3) { const b = this.px(x0, j)[1]; taken.push([0, b - 7, 24, b + 7]); } for (let i = Math.ceil(x0) + 1; i < x1; i += 2) { const [a] = this.px(i, y0); taken.push([a - 13, this.h - 17, a + 13, this.h]); } }
+    this.seen ??= TOWNS.filter(t => this.a.at(t[0], t[1])); const dot = ([a, b], done) => { g.beginPath(); g.arc(a, b, 3, 0, 7); g.fillStyle = done ? '#a9591c' : '#eef3ef'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = '#15302b'; g.stroke(); };
+    g.font = '400 13px Optima,Candara,"Noto Sans",sans-serif'; for (const town of this.seen) {      // a place appears only if its name fits
+      const t = townName(town, prime ?? 69, root, true), [a, b] = this.px(town[0], town[1]), w = g.measureText(t).width, spot = [a - 4, b - 4, a + 4, b + 4]; if (hit(spot, you ? 1 : 0)) continue;
+      for (const [al, dx, dy] of [['left', 7, 0], ['right', -7, 0], ['center', 0, -13], ['center', 0, 13]]) { const l = al === 'left' ? a + dx : al === 'right' ? a + dx - w : a - w / 2, r = [l - 2, b + dy - 7, l + w + 2, b + dy + 7]; if (hit(r)) continue; taken.push(r, spot); g.textAlign = al; halo(t, a + dx, b + dy, 13); dot([a, b], been?.has(town.join())); break; }
+    }
+    if (prime !== undefined) { const { x0, x1, y0, y1 } = this.a; g.textAlign = 'center'; for (let i = Math.ceil(x0) + 1; i < x1; i += 2) { const [a] = this.px(i, y0); halo(label(prime + i), a, this.h - 9, 12, '#24453f'); } g.textAlign = 'left'; for (let j = Math.ceil(y0) + 2; j < y1; j += 3) halo(label(prime + j), 4, this.px(x0, j)[1], 12, '#24453f'); }
+    if (finger) { const [a, b] = this.px(...finger); g.beginPath(); g.arc(a, b, 17, 0, 7); g.lineWidth = 1.5; g.strokeStyle = '#8c2f1b'; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]); }
+    if (you) { const [a, b] = this.px(...you), x = Math.max(7, Math.min(this.w - 7, a)), y = Math.max(7, Math.min(this.h - 7, b)); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#a9591c'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f6f3ea'; g.stroke(); g.lineWidth = 1; g.strokeStyle = '#15302b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); }
+  }
+}
+
+return { AtlasMap, TOWNS, townName };
 })();
 const m15 = (() => {
 const { castable, PARTIALS } = m3;
@@ -1859,8 +1872,8 @@ const { BRONZE } = m0;
 const { BellView } = m10;
 const { startWorker, startSynth, how } = m11;
 const { unpackAtlas } = m12;
-const { AtlasMap, TOWNS, townName } = m13;
-const { solid, stl, svgBoards, dxfBoards, zipOne } = m14;
+const { AtlasMap, TOWNS, townName } = m14;
+const { solid, stl, svgBoards, dxfBoards, zipOne, clash } = m13;
 
 
 
@@ -1876,7 +1889,8 @@ const { solid, stl, svgBoards, dxfBoards, zipOne } = m14;
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
-const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, struck: Math.PI * .75 }, stats = window.strickle = { lag: [], S, how };
+const HOME = Math.PI * .75 + .3;                                            // where the clapper lands unless told otherwise: chosen so that no still line hides behind the cut
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, struck: HOME }, stats = window.strickle = { lag: [], S, how };
 const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
 let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
 
@@ -1898,8 +1912,8 @@ let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) 
 let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
 const beat = (m, now) => { const r = ringing.get(key(m.n, m.k)), d = pairOf(m); if (!r || !d || r.up === undefined) return 1; const u = r.up, l = 1 - u; return Math.sqrt(Math.max(0, u * u + l * l + 2 * u * l * Math.cos(2 * Math.PI * scaled(m).f * d.split * (now - r.s) / 1000))); };   // the pair drifting in and out of step
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
-async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } = {}) {
-  const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? sol.bow, spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
+async function ring({ t = null, a = HOME, speed = 1, tapped = false } = {}) {
+  const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? (S.solo === null ? sol.bow : bestSpot()), spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
   sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
@@ -1941,9 +1955,11 @@ function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.s
 const levels = () => { const all = S.sol.play.map(m => { const p = scaled(m), r = ringing.get(key(m.n, m.k)); return [key(m.n, m.k), r ? r.q0 * Math.hypot(p.gr, p.gi) : 0]; }), top = Math.max(...all.map(x => x[1])) || 1, by = new Map(all); return PARTIALS.map(p => 20 * Math.log10((by.get(key(p.n, p.k)) || 1e-9) / top)); };
 function where(t) { if (S.solo !== null || !S.sol) return; if (t < .25) { say('Struck near the lip, where most tones answer well.'); return; } const L = levels(), weak = PARTIALS.filter((_, i) => L[i] < -26).map(p => p.name); say(weak.length === 5 ? 'Up here the bell hardly moves. Try nearer the lip.' : weak.length ? `Struck this high, the ${weak.join(' and the ')} ${weak.length > 1 ? 'are' : 'is'} faint. The lip brings out more.` : 'Where you strike changes which tones you hear.'); }
 function solo(id) {
-  S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: bright parts swing in and out, pale lines stand still.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
-  const m = S.sol.modes.find(o => o.n === p.n && o.k === p.k); let best = 0, t = S.sol.bow; for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } ring({ t });
+  S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: bright parts swing in and out, the pale lines don\u2019t.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
+  ring();
 }
+/** Where on the wall the tone being heard alone answers best. */
+function bestSpot() { const m = S.sol.modes.find(o => key(o.n, o.k) === S.solo); let best = 0, t = S.sol.bow; if (m) for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } return t; }
 function sung() { if (!S.sol) return; const P = S.sol.play.filter(m => m.last).map(m => { const p = scaled(m); return { n: m.n, k: m.k, f: p.f, rate: p.rate, amp: m.last * Math.hypot(p.gr, p.gi) }; }), f = P.length && strikeNote(P); $('sung').textContent = f ? `Heard as one note, it is near ${spell(f).join(' ')} (an estimate).` : 'Tap a tone to hear it alone.'; }
 function facts() { const s = sizeOf(S.pts, S.D); $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${kilos(massOf(mesh(S.pts, S.D), 8700))}`; S.mouth = s.mouth; spec(); }
 const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4, 'hard'], [9, 'very hard']];
@@ -2031,14 +2047,15 @@ let atlas = null, map = null, slideTo = null, homeHz = 440;
 const place = () => { if (!S.sol) return null; const f = (n, k) => S.sol.modes.find(o => o.n === n && o.k === k)?.f, p = f(2, 1); return [12 * Math.log2(f(3, 0) / p), 12 * Math.log2(f(3, 1) / p)]; };
 const rootName = m => label(m).replace(/[\u2212-]?\d+$/, ''), been = new Set((() => { try { return JSON.parse(localStorage.getItem('strickle-been') ?? '[]'); } catch { return []; } })());
 function chart() { if (!map || $('atlas').hidden) return; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1), me = place(); map.draw({ you: me && (slideTo?.on ? slideTo.on[0] > slideTo.on[1] : S.flip) ? [me[1], me[0]] : me, finger: slideTo?.sea ? slideTo.finger : null, prime: p && Math.round(hzToMidi(p.f / S.D)), label, root: rootName, been }); }
-const NOBELL = 'We found no bell here that could be cast.', KIN = ['An everyday bell', 'A slightly odd bell', 'An odd bell', 'A strange bell', 'A very strange bell'], kin = s => KIN[[.35, .75, 1.3, 2].filter(v => s >= v).length];
+const NOBELL = 'We found no bell here that could be cast.', KIN = ['An everyday bell', 'A slightly odd bell', 'An odd bell', 'A strange bell', 'A very strange bell', 'Hardly a bell any more'], kin = s => KIN[[.35, .75, 1.4, 2.4, 3.8].filter(v => s >= v).length];
 /** What to say about a place: the notes, their name if they have one, and what the bell gives up for them. */
 function tell(m) {
   const p = Math.round(hzToMidi(homeHz)), t = TOWNS.find(t => Math.hypot(t[0] - Math.min(m.x, m.y), t[1] - Math.max(m.x, m.y)) < .2), whole = [m.x, m.y].every(v => Math.abs(v - Math.round(v)) < .12), tones = [0, Math.round(m.x), Math.round(m.y)].map(v => p + v); typed = t ? spellChord(p + t[3], [...tones, p - 12, p + 12]) : new Map(); const names = [0, m.x, m.y].sort((a, b) => a - b).map(v => label(Math.round(p + v))).join(' ');
-  const lost = m.cents[4], slip = Math.abs(lost) < 70 ? '' : ` Its octave has slipped ${Math.abs(lost) < 150 ? 'a semitone' : `${(Math.abs(lost) / 100).toFixed(0)} semitones`} ${lost < 0 ? 'flat' : 'sharp'}.`, crack = m.crack ? ' On this line two quite different bells ring the same notes.' : '';
-  return `${t ? `${townName(t, p, rootName)}: ${names}.` : whole ? `${names}.` : `Near ${names}, in between the keys.`} ${kin(m.strange)}.${crack || slip}`;
+  const gone = [['octave', m.cents[4]], ['hum', m.cents[0]]].filter(x => Math.abs(x[1]) >= 70).map(([w, c]) => [w, Math.max(1, Math.round(Math.abs(c) / 100)), c < 0 ? 'flat' : 'sharp']), one = gone.length === 2 && gone[0][2] === gone[1][2], step = n => n === 1 ? 'semitone' : 'semitones', big = t => t[0].toUpperCase() + t.slice(1);
+  const slip = !gone.length ? '' : ' ' + big(one ? gone[0][1] === gone[1][1] ? `octave and hum ${gone[0][1]} ${step(gone[0][1])} ${gone[0][2]}` : `octave ${gone[0][1]}, hum ${gone[1][1]} semitones ${gone[0][2]}` : gone.map(([w, n, d]) => `${w} ${n} ${step(n)} ${d}`).join(', ')) + '.', crack = m.crack ? m.far < .015 ? ' Two nearly equal bells meet here.' : ' Two bells ring this.' : '';
+  return `${t ? `${townName(t, p, rootName)}: ${names}.` : whole ? `${names}.` : `Near ${names}.`} ${kin(m.strange)}.${slip}${crack}`;
 }
-const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => been.has(t.join())).length} of ${TOWNS.length} named places rung` : ''; };
+const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => been.has(t.join())).length} of ${TOWNS.length} places rung` : ''; };
 function openMap(on) {
   if (!on) stroll(false);
   $('atlas').hidden = !on; $('make').hidden = on; $('tabMap').setAttribute('aria-selected', String(on)); $('tabMake').setAttribute('aria-selected', String(!on)); document.body.classList.toggle('atlas', on); if (!on) return;
@@ -2046,18 +2063,21 @@ function openMap(on) {
   if (!atlas) { atlas = unpackAtlas(window.ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
 }
 $('tabMake').onclick = () => openMap(false); $('tabMap').onclick = () => openMap(true);
+/** Aim for (x, y). If its bell would be bigger or smaller than the size slider allows, the main tone moves by an octave. */
 function travel(x, y) {                                                    // aim for (x, y), or the last bell on the way there
   let m = atlas.at(x, y), sea = !m; const from = slideTo?.on ?? place() ?? [3, 7]; if (m) slideTo.on = [x, y]; else { let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const u = (lo + hi) / 2, q = [from[0] + (x - from[0]) * u, from[1] + (y - from[1]) * u], a = atlas.at(...q); if (a) { lo = u; m = a; slideTo.on = q; } else hi = u; } }
-  slideTo.sea = sea; slideTo.finger = [x, y]; if (m) slideTo.m = m; say(sea || !m ? NOBELL : tell(m));
+  slideTo.sea = sea; slideTo.finger = [x, y]; if (m) { while (m.f1 / homeHz > DMAX) homeHz *= 2; while (m.f1 / homeHz < DMIN) homeHz /= 2; slideTo.m = m; } say(sea || !m ? NOBELL : tell(m));
   if (!slideTo.running) { slideTo.running = true; slideTo.rang = slideTo.pace ? performance.now() : 0; glide(slideTo); }
 }
 function glide(me) {
   if (slideTo !== me) return; const m = me.m; if (!m) { me.running = false; return; } const D = m.f1 / homeHz, a = me.pace ?? .3; let gap = Math.abs(Math.log(D / S.D)); const p = S.pts.map((c, i) => c.map((v, k) => { const d = m.pts[i][k] - v; gap = Math.max(gap, Math.abs(d)); return v + d * a; })); S.D *= (D / S.D) ** a; $('size').value = sizeToSlider(S.D);
   const now = performance.now(), arrived = gap < 4e-4; if (!arrived) { if (foldMargin(p, 96) > .05) shape(p, { settle: false }); else S.pts = p; facts(); if (now - me.rang > 750) { me.rang = now; ring({ speed: .6 }); } }
-  if (arrived && me.up) { slideTo = null; S.flip = me.on[0] > me.on[1]; const t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...me.on), t[1] - Math.max(...me.on)) < .05); if (t && !been.has(t.join())) { been.add(t.join()); try { localStorage.setItem('strickle-been', JSON.stringify([...been])); } catch { /* private window */ } tally(); } S.D = D; S.after = () => ring(); shape(m.pts); facts(); chart(); return; } if (arrived) { me.running = false; chart(); return; } requestAnimationFrame(() => glide(me));
+  if (arrived && me.up) { slideTo = null; twin = m.crack && m.far >= .015 && !me.pace ? m : null; $('other').hidden = !twin; S.flip = me.on[0] > me.on[1]; const t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...me.on), t[1] - Math.max(...me.on)) < .05); if (t && !been.has(t.join())) { been.add(t.join()); try { localStorage.setItem('strickle-been', JSON.stringify([...been])); } catch { /* private window */ } tally(); } S.D = D; S.after = () => ring(); shape(m.pts); facts(); chart(); return; } if (arrived) { me.running = false; chart(); return; } requestAnimationFrame(() => glide(me));
 }
+// On a crack: hop between the two bells that ring the same notes.
+let twin = null; $('other').onclick = () => { if (!twin || !S.sol) return; const m = twin, o = m.other; remember(); audio(); twin = { ...m, pts: o.pts, f1: o.f1, strange: o.strange, cents: o.cents, other: { pts: m.pts, f1: m.f1, strange: m.strange, cents: m.cents } }; go(o.pts, o.f1 / homeHz, null, () => { say(`Nearly the same three notes, from another shape. ${kin(o.strange)}.`); chart(); }); };
 const mapXY = e => { const r = $('map').getBoundingClientRect(), [x, y] = map.at(e.clientX - r.left, e.clientY - r.top); return [Math.max(atlas.x0, Math.min(atlas.x1, x)), Math.max(atlas.y0, Math.min(atlas.y1, y))]; };
-function depart(keep = true) { morph = null; S.after = null; if (keep) { remember(); stroll(false); } S.asked = null; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); } const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p && !slideTo) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null, on: slideTo?.on }; }
+function depart(keep = true) { morph = null; S.after = null; if (keep) { remember(); stroll(false); } S.asked = null; $('other').hidden = true; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p && !slideTo) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null, on: slideTo?.on }; }
 $('map').onpointerdown = e => { if (!S.sol) return; audio(); depart(); slideTo.id = e.pointerId; $('map').setPointerCapture(e.pointerId); travel(...mapXY(e)); e.preventDefault(); $('map').focus({ preventScroll: true }); };
 $('map').onpointermove = e => { if (slideTo?.id === e.pointerId && !slideTo.up) travel(...mapXY(e)); };
 const land = () => { const s = slideTo; if (!s) return; const at = s.on; if (at && !s.sea) { const w = at[0] > at[1], t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...at), t[1] - Math.max(...at)) < .4 && atlas.at(t[0], t[1])); if (t) travel(...(w ? [t[1], t[0]] : t.slice(0, 2))); } s.up = true; s.sea = false; if (!s.running) { s.running = true; glide(s); } };
@@ -2084,10 +2104,10 @@ $('round').onclick = () => { S.cast = null; S.turn = view.turn = 0; tune(); beat
 const roughTo = r => 1000 * Math.log(r / .3) / Math.log(40);
 $('rough').oninput = () => { if (!S.cast) return; S.cast.rough = .3 * 40 ** ($('rough').value / 1000); tune(); beats(); }; $('rough').onchange = () => ring();
 $('turn').oninput = () => { S.turn = view.turn = $('turn').value * Math.PI / 180; beats(); wake(); }; $('turn').onchange = () => ring();
-$('steady').onclick = () => { if (!S.cast || !S.sol) return; const M = five5().map(m => ({ n: m.n, d: pairOf(m), w: Math.min(1, m.f / S.D * pairOf(m).split * 3) })), cost = g => M.reduce((s, o) => s + o.w * (1 - Math.abs(2 * share(o.d, o.n, Math.PI * .75 - g * Math.PI / 180) - 1)), 0); let best = 0; for (let g = 0; g < 360; g++) if (cost(g) < cost(best) - 1e-9) best = g; $('turn').value = best; $('turn').oninput(); ring(); say('Turned to where the main tones waver least.'); };
+$('steady').onclick = () => { if (!S.cast || !S.sol) return; const M = five5().map(m => ({ n: m.n, d: pairOf(m), w: Math.min(1, m.f / S.D * pairOf(m).split * 3) })), cost = g => M.reduce((s, o) => s + o.w * (1 - Math.abs(2 * share(o.d, o.n, HOME - g * Math.PI / 180) - 1)), 0); let best = 0; for (let g = 0; g < 360; g++) if (cost(g) < cost(best) - 1e-9) best = g; $('turn').value = best; $('turn').oninput(); ring(); say('Turned to where the main tones waver least.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
-function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
+function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; const c = clash(S.pts, S.D); $('mould').textContent = c > 0 ? `This shape narrows above its lip: the core is ${(1000 * c).toFixed(c < .01 ? 1 : 0)} mm wider than the narrowest place in the outer mould below it. So the outer mould can't be lowered over the core in one piece. It would have to be made in halves and closed round it.` : 'The outer mould can be lowered over the core in one piece, as founders like it.'; }
 const took = t => { $('took').textContent = t; }; $('foundry').ontoggle = spec;
 let keeper = null; window.claude?.use?.('downloads').then(d => { keeper = d; }, () => {});   // a page published on claude.ai saves through its host, which takes only some kinds of file
 async function save(data, type, ext) {
@@ -2104,7 +2124,7 @@ const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PA
 $('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
 $('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };
 $('getDxf').onclick = () => { if (S.sol) save(dxfBoards(S.pts, S.D), 'image/vnd.dxf', 'dxf'); };
-$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pairs: S.cast ? S.sol.modes.filter(m => m.n).map(m => { const d = pairOf(m); return [`${m.n},${m.k}`, { split: d.split, up: share(d, m.n, Math.PI * .75 - S.turn) }]; }) : [], pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
+$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pairs: S.cast ? S.sol.modes.filter(m => m.n).map(m => { const d = pairOf(m); return [`${m.n},${m.k}`, { split: d.split, up: share(d, m.n, HOME - S.turn) }]; }) : [], pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
 hardText(); shape(S.pts); facts();
 
 return {  };

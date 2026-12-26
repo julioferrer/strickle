@@ -1,15 +1,18 @@
+import { clash } from '../core/export.js';
 // Draws the Atlas: every place is a pair of notes, height = strangeness of the least strange bell that rings them. Below the diagonal the same two notes swap places, drawn as a reflection.
 /** Places with a name: second tone, third tone, what they make, and how far the root of that chord lies from the main tone. Order = who gets a label first when they crowd. */
 export const TOWNS = [[4, 7, 'major', 0], [3, 7, 'minor', 0], [7, 12, 'fifth and octave', 0, '5th'], [7, 16, 'major, wide', 0], [4, 11, 'major seventh', 0, 'maj7'], [0, 12, 'octave', 0], [5, 10, 'two fourths', 0, '4ths'], [7, 14, 'two fifths', 0, '5ths'], [4, 10, 'seventh', 0, '7'], [3, 10, 'minor seventh', 0, 'm7'], [5, 7, 'sus4', 0], [2, 7, 'sus2', 0], [3, 6, 'diminished', 0, 'dim'], [4, 8, 'augmented', 0, 'aug'], [3, 8, 'major', 8], [5, 9, 'major', 5], [4, 9, 'minor', 9], [5, 8, 'minor', 5], [-3, 4, 'minor', -3], [-4, 3, 'major', -4], [7, 15, 'minor, wide', 0], [12, 19, 'octave and twelfth', 0, '12th'], [12, 16, 'major, open', 0], [4, 19, 'major, very wide', 0], [3, 19, 'minor, very wide', 0], [2, 4, 'whole tones', 0], [1, 2, 'cluster', 0], [6, 12, 'tritone', 0]];
 /** "A minor", "F♯ dim": the chord by name, given the main tone. `short` for the map. */
 export const townName = (t, prime, root, short = false) => `${root(prime + t[3])} ${(short && t[4] || t[2])}`;
 const mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ramp = [[0, [118, 158, 134]], [.18, [160, 180, 140]], [.38, [206, 188, 132]], [.62, [193, 139, 86]], [.88, [150, 92, 66]], [1, [236, 230, 220]]], tint = v => { for (let i = 1; i < ramp.length; i++) if (v <= ramp[i][0]) return mixc(ramp[i - 1][1], ramp[i][1], (v - ramp[i - 1][0]) / (ramp[i][0] - ramp[i - 1][0])); return ramp.at(-1)[1]; };
+/** Strangeness at the top of the colour scale. Few places are stranger. */
+const TALL = 5.5;
 export class AtlasMap {
   constructor(canvas, atlas) { this.c = canvas; this.a = atlas; this.g = canvas.getContext('2d'); this.fields(); this.cracks(); }
   fields() {                                                              // land (0..1) and height on the survey grid, both halves
-    const { nx, ny, cells, X, Y, x0, y0, step } = this.a, N = nx * ny, land = this.land = new Float32Array(N), hi = this.hi = new Float32Array(N).fill(-1);
-    for (let k = 0; k < N; k++) { const x = X(k % nx), y = Y(Math.floor(k / nx)), a = Math.min(x, y), b = Math.max(x, y), id = Math.round((a - x0) / step) + Math.round((b - y0) / step) * nx; if (this.a.on(x, y) && this.a.good(id)) { land[k] = 1; hi[k] = cells[id][3]; } }
-    for (let p = 0; p < 6; p++) for (let k = 0; k < N; k++) if (hi[k] < 0) { const o = [k - 1, k + 1, k - nx, k + nx].filter(q => hi[q] >= 0); if (o.length) hi[k] = o.reduce((s, q) => s + hi[q], 0) / o.length; } this.base = 0; this.top = 2.6;
+    const { nx, ny, cells, X, Y, x0, y0, step } = this.a, N = nx * ny, land = this.land = new Float32Array(N), hi = this.hi = new Float32Array(N).fill(-1), mould = this.mould = new Float32Array(N);
+    for (let k = 0; k < N; k++) { const x = X(k % nx), y = Y(Math.floor(k / nx)), a = Math.min(x, y), b = Math.max(x, y), id = Math.round((a - x0) / step) + Math.round((b - y0) / step) * nx; if (this.a.on(x, y) && this.a.good(id)) { land[k] = 1; hi[k] = (Math.max(0, cells[id][3]) / TALL) ** .7; mould[k] = clash(this.a.at(x, y).pts, 1, 40) > 0 ? 1 : 0; } }
+    for (let p = 0; p < 6; p++) for (let k = 0; k < N; k++) if (hi[k] < 0) { const o = [k - 1, k + 1, k - nx, k + nx].filter(q => hi[q] >= 0); if (o.length) hi[k] = o.reduce((s, q) => s + hi[q], 0) / o.length; } this.base = 0; this.top = 1;
   }
   /** Smooth sampling (cubic B-spline), for the look of the relief only; the bells themselves are blended as surveyed. */
   smooth(F, u, v) { const { nx, ny } = this.a, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], A = w(a), B = w(b); let s = 0; for (let y = 0; y < 4; y++) { const o = Math.min(ny - 1, Math.max(0, j - 1 + y)) * nx; let r = 0; for (let x = 0; x < 4; x++) r += A[x] * F[o + Math.min(nx - 1, Math.max(0, i - 1 + x))]; s += B[y] * r; } return s; }
@@ -27,6 +30,7 @@ export class AtlasMap {
       const k = y * W + x, L = k - (x ? 1 : 0), R = k + (x < W - 1 ? 1 : 0), U = k - (y ? W : 0), D = k + (y < H - 1 ? W : 0), gx = hf[R] - hf[L], gy = hf[D] - hf[U]; let c;
       const px = x0 + x / W * (x1 - x0), py = y0 + (1 - y / H) * (y1 - y0), t = hf[k] / .1, fr = Math.abs(t - Math.round(t)), g = Math.hypot(gx, gy) / 2 / .1 + 1e-6, sh = Math.max(-.3, Math.min(.3, (gx + gy) * W * .05)), line = Math.max(0, 1 - fr / g / .8) * (Math.round(t) % 5 ? .14 : .32);
       if (lf[k] >= .5) { c = tint(hf[k]).map(v => v * (1 + sh) * (1 - line)); const f = this.crack(x / W, 1 - y / H); if (f) c = mixc(c, [38, 30, 28], .86 * f); } else c = [112, 145, 150];
+      const sm = this.bil(this.mould, x / W * (nx - 1), (1 - y / H) * (ny - 1)), hatch = ((x + y) / this.d) % 7 < 1.1; if (sm > .5 && hatch) c = mixc(c, [60, 38, 30], .34); if (Math.abs(sm - .5) < .11 && lf[k] >= .5) c = mixc(c, [60, 38, 30], .55);
       const deep = px - py; if (deep > 0) { const rip = Math.max(0, Math.sin((px + py) * 9 + 5 * Math.sin(deep * 3.1)) - .55) * Math.max(.25, 1 - deep / 5); c = mixc(mixc(c, [104, 140, 146], .58), [226, 236, 234], rip * .3); }
       const shore = Math.abs(deep) / (x1 - x0) * W / 1.4; if (shore < 1.5) c = mixc(c, [21, 48, 43], .8 * Math.min(1, 1.5 - shore)); im.data.set([c[0], c[1], c[2], 255], 4 * k);
     }
