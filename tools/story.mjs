@@ -1,7 +1,7 @@
 // npm run story [shots folder]: reads the story in a headless Chrome, at a desk and on a phone, and stops at every beat for a picture.
 import { open, wait } from './browser.mjs'; import { mkdirSync } from 'node:fs';
 const dir = process.argv[2] || 'out/story', only = process.argv[3] || ''; mkdirSync(dir, { recursive: true }); const url = new URL('../dist/index.html', import.meta.url).href; let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } else console.log('ok  ', what); };
-const ALL = [['apart', .25], ['apart', 1], ['string', .5], ['join', 0], ['join', .5], ['fit', .15], ['fit', .5], ['fit', 1], ['arith', .5], ['stack', .5], ['pour', .3], ['pour', .6], ['again', .5], ['minor', .5], ['pieces', .2], ['pieces', 1], ['bend', .5], ['search', .5], ['major', .5], ['map', .15], ['map', .5], ['map', 1], ['true', .5], ['turn', .5]].filter(x => x[0].includes(only));
+const ALL = [['apart', .25], ['apart', 1], ['string', .5], ['join', 0], ['join', .5], ['fit', .5], ['arith', .5], ['stack', .5], ['pour', .3], ['pour', .6], ['again', .5], ['minor', .5], ['pieces', .2], ['pieces', 1], ['bend', .5], ['search', .5], ['major', .5], ['map', .15], ['map', .5], ['map', 1], ['true', .5], ['turn', .5]].filter(x => x[0].includes(only));
 const visit = async (name, opt, beats) => {
   const b = await open(url, opt); try {
     for (let i = 0; i < 80 && !(await b.run('!!window.story?.now')); i++) await wait(100); check(await b.run('!!window.story?.renderer'), `${name}: the stage is up`); await wait(900); await b.shot(`${dir}/${name}-hero.png`);

@@ -29,7 +29,7 @@
     <p>It was at least eighteen, all sounding at once. Your ear folds them into one and calls it “a bell”.</p>
     <p>To see where they come from, take the bell apart.</p>
   </div></section>
-  <section data-beat="string" class="long"><div class="say">
+  <section data-beat="string" class="short"><div class="say">
     <h2>Start with a single line.</h2>
     <p>Hold a string at both ends and pluck it. It can swing in one piece, in two halves, or in three thirds. Nothing in between: the ends have to stay still.</p>
     <p class="row" role="group" aria-label="Play the string"><button data-play="string:1" type="button">One piece</button><button data-play="string:2" type="button">Two halves</button><button data-play="string:3" type="button">Three thirds</button></p>
@@ -39,16 +39,16 @@
     <h2>Now join the ends.</h2>
     <p>A ring has no ends to hold still. It has a different rule: a wave that sets off around it must come back and meet itself.</p>
   </div></section>
-  <section data-beat="fit" class="long"><div class="say">
+  <section data-beat="fit" class="short"><div class="say">
     <h2>Only whole waves fit.</h2>
     <p>Two waves around the ring close up perfectly. So do three. Try anything in between and the two ends miss each other, so the metal can’t move that way.</p>
     <label class="slide" for="waves"><span>Waves around the ring</span><output id="count" for="waves">2</output><input id="waves" type="range" min="2" max="4" step="0.01" value="2"></label>
     <p class="fact" id="fitSays">Two waves: it fits.</p>
     <details><summary>What about one wave?</summary><p>One wave doesn’t bend the ring at all. It moves the whole ring to one side, like sliding a plate across a table. Nothing springs back, so there is no note.</p></details>
   </div></section>
-  <section data-beat="arith" class="long"><div class="say">
+  <section data-beat="arith" class="short"><div class="say">
     <h2>More waves, higher note.</h2>
-    <p>Keep scrolling and listen to the ring climb. Every extra wave bends the metal more tightly, and tightly bent metal springs back faster. Faster means higher.</p>
+    <p>Listen to the ring climb. Every extra wave bends the metal more tightly, and tightly bent metal springs back faster. Faster means higher.</p>
     <p class="row" role="group" aria-label="Play the ring"><button data-play="ring:2" type="button">Two waves</button><button data-play="ring:3" type="button">Three</button><button data-play="ring:4" type="button">Four</button></p>
     <p class="fact">So every number of waves has a note of its own.</p>
     <details><summary>How much higher?</summary><p>A string’s notes climb in even steps. A ring’s notes leap, which is why struck metal doesn’t sound like a string.</p><dl class="bars"><div><dt>String</dt><dd><b style="--x:1">1</b><b style="--x:2">2</b><b style="--x:3">3</b></dd></div><div><dt>Ring</dt><dd><b style="--x:1">1</b><b style="--x:2.83">2.8</b><b style="--x:5.42">5.4</b></dd></div></dl><p>For a thin ring bent into <i>n</i> waves, the speed goes with <span class="sum">n (n² − 1) / √(n² + 1)</span></p></details>
@@ -62,12 +62,13 @@
     <h2>Pour in the bronze.</h2>
     <p>This bell is 97 cm across and weighs about 550 kg, a little more than a concert grand piano. Its shape decides which notes ring together.</p>
   </div></section>
-  <section data-beat="again" class="long"><div class="say">
+  <section data-beat="again" class="short"><div class="say">
     <h2>Now strike it again.</h2>
-    <p>The five deepest notes have names, and founders have tuned them since the 1600s. Hear them one at a time, and watch how the wall moves.</p>
+    <p>The five deepest notes have names, and founders have tuned them since the 1600s. Strike them one at a time to light their windows, and watch how the wall moves.</p>
     <ul class="tones" aria-label="The five deepest notes"></ul>
-    <p class="row"><button class="big" data-play="bell" type="button">All of them at once</button></p>
-    <p class="fact" id="toneSays">The movement is slowed down and exaggerated. The real one is far too small and too fast to see.</p>
+    <p class="fact" id="toneSays" role="status">Start with the hum, the deepest.</p>
+    <p class="row"><button id="allFive" data-play="bell" type="button">All five at once</button></p>
+    <p class="fact">The movement is slowed down and exaggerated. The real one is far too small and too fast to see.</p>
   </div></section>
   <section data-beat="minor" class="short"><div class="say">
     <h2>Most church bells ring a minor chord.</h2>
