@@ -4,87 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Strickle</title>
-<meta name="claude:search" content="Strickle, a foundry for bells that never existed. Bend a bronze bell and hear it, name a chord and get the bell that rings it, or travel a map of 3112 possible bells.">
-<meta name="description" content="Shape a bronze bell and hear it change, or name a chord and find the bell that rings it.">
-<meta name="theme-color" content="#c3d0c9">
+<meta name="claude:search" content="Strickle, a workshop for bells that never existed. Pick a chord and get the bronze bell that rings it, bend its wall and hear it change, ring tunes on a carillon, or travel a map of 3112 possible bells.">
+<meta name="description" content="Pick a chord and get the bronze bell that rings it, or bend one yourself and hear it change.">
+<meta name="theme-color" content="#0b0c12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%2312131b'/%3E%3Cpath d='M24 8.5C28 8.6 32.4 10.3 33.6 14.6C34 21 34.6 27 37 32.2C38.2 34.8 40.4 37 41.6 38.6H24Z' fill='%23d99a55'/%3E%3Cpath d='M24 8.5C20 8.6 15.6 10.3 14.4 14.6C14 21 13.4 27 11 32.2C9.8 34.8 7.600 37 6.400 38.6H24' fill='none' stroke='%23d99a55' stroke-width='2'/%3E%3C/svg%3E">
 <style>/*STYLE*/</style>
 </head>
 <body>
+<canvas id="bell" tabindex="0" role="button" aria-label="Bell. Press Enter to strike it. Up and down arrows choose a place on the wall, left and right arrows bend it there."></canvas>
+<div id="shade" aria-hidden="true"></div>
+<header>
+  <a class="logo" href="/*STORY*/" aria-label="Strickle, to the story"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="post" d="M24 2V46"/><path class="cast" d="M24 7.500C28 7.600 32.400 9.300 33.600 13.600C34 20 34.600 26 37 31.200C38.200 33.800 40.400 36 41.600 37.600H24Z"/><path class="cut" d="M24 7.500C20 7.600 15.600 9.300 14.400 13.600C14 20 13.400 26 11 31.200C9.800 33.800 7.600 36 6.400 37.600H24"/></svg><span>Strickle</span></a>
+  <div class="tabs" role="tablist" aria-label="Rooms">
+    <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabPeal" aria-selected="false" aria-controls="carillon">Carillon</button><button type="button" role="tab" class="extra" id="tabTurn" aria-selected="false" aria-controls="lathe">Lathe</button><button type="button" role="tab" class="extra" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
+  </div>
+  <a class="back" href="/*STORY*/">The story</a>
+</header>
 <main>
-  <section class="stage" id="stage" aria-label="The bell">
-    <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Press Enter to ring it, up and down arrows to choose a place on the wall, left and right arrows to move it."></canvas>
-    <svg id="marks" aria-hidden="true"></svg>
-    <svg id="belfry" role="group" aria-label="The bells this tune needs, at their true sizes"></svg>
-    <h1>Strickle</h1>
-    <p class="say" id="say" role="status">Starting. If this line stays, this viewer has stopped the page: open the file in a browser instead.</p>
-    <div class="tools">
-      <div class="seg" role="radiogroup" aria-label="What dragging the wall does">
-        <button type="button" role="radio" aria-checked="true" id="bend">Bend</button><button type="button" role="radio" aria-checked="false" id="thick">Thicken</button>
-      </div>
-      <button type="button" id="undo" disabled>Undo</button>
-    </div>
-  </section>
   <section class="panel">
-    <div class="cards" id="cards" aria-label="The five main tones. Tap one to hear it alone."></div>
-    <p class="sung" id="sung"></p>
-    <div class="seg tabs" role="tablist">
-      <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button><button type="button" role="tab" id="tabTurn" aria-selected="false" aria-controls="lathe">Lathe</button><button type="button" role="tab" id="tabPeal" aria-selected="false" aria-controls="carillon">Carillon</button>
-    </div>
-    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><p class="key"><button type="button" id="walk">Take a walk</button><button type="button" id="other" hidden>Hear the other bell</button><span id="been"></span></p>
-      <canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
-      <p class="key"><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells ring this</span><span><i class="halves"></i>mould in halves</span></p>
-      <details><summary>How to read this map</summary>
-        <p>Every bell here has the same main tone. Going right raises its second tone, going up raises its third. So each point is a chord of three notes.</p>
-        <p>Many shapes can ring the same chord. The map keeps the plainest one we could find, and the land rises with how far even that one departs from an ordinary bell: how much its shape is bent, and how far its lowest and highest main tones have slipped from their octaves.</p>
-        <p>Below the shoreline the second and third tones change places, so it mirrors the land above.</p>
-        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell whose walls are neither too thin, too thick nor too sharply bent to cast. What a chord costs you is the rest of the bell.</p>
-        <p>The hatched country is harder to make. Those bells have a waist narrower than their shoulders, so the outer mould can't be lowered over the core in one piece. It would have to be made in halves. That is so for about four in ten places, and none of the plain ones.</p>
-        <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
-      </details></div>
-    <div id="lathe" role="tabpanel" aria-labelledby="tabTurn" hidden>
-      <div id="before"><p>A bell seldom comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and a tone goes flat, and there is seldom a way back.</p>
-        <button type="button" id="roughGo" class="main">Cast it rough</button></div>
-      <div id="turning" hidden>
-        <div id="needles"></div>
-        <div class="slide"><label for="toolAt">Tool</label><input id="toolAt" type="range" min="2" max="92"><output id="toolOut"></output></div>
-        <div class="two"><button type="button" id="cutting" class="main">Hold to cut</button><button type="button" id="hint">Where next?</button></div>
-        <p id="shavings"></p>
-        <div class="two"><button type="button" id="gauge" aria-pressed="true">Gauge: on</button><button type="button" id="again">New casting</button><button type="button" id="leave">Give up</button></div>
-        <details><summary>How to tune it</summary>
-          <p>The gauge shows, nine times enlarged, where the wall is thicker than planned. Find those places with the tool and cut them back.</p>
-          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts. Turn the gauge off and those bars are all you have: look for the place that moves the sharp tones and spares the rest. That is much harder.</p>
-          <p>To do it by ear, tap a tone's name. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
-          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up, and the bell is taken to be perfectly round, so it has no warble of its own to confuse the beats. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
-      </div>
-    </div>
-    <div id="carillon" role="tabpanel" aria-labelledby="tabPeal" hidden>
-      <div class="row"><select id="tune" aria-label="What to ring"><option value="chimes">Westminster chimes</option><option value="note">One note, eight bells</option><option value="circle">Eleven strokes</option><option value="own">Your own chords</option></select><button type="button" id="play" class="main">Play</button></div>
-      <div id="own" class="row" hidden><input id="prog" aria-label="Your chords" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Am F C G"></div>
-      <div class="seg" role="radiogroup" aria-label="Which bells ring"><button type="button" role="radio" id="whoOne">Chord bells</button><button type="button" role="radio" id="whoChurch">Church bells</button><button type="button" role="radio" id="whoMine">Yours</button></div>
-      <p id="peal"></p>
-      <div class="board"><button type="button" id="lower" aria-label="An octave lower">‹</button><div id="keys" role="group" aria-label="Keyboard"></div><button type="button" id="higher" aria-label="An octave higher">›</button></div>
-      <button type="button" id="hushed" aria-pressed="false">Hush the last chord as the next one rings</button>
-      <details><summary>What is a chord bell?</summary>
-        <p>Every bell rings a chord of its own, and a church bell's is a minor one. Three of them together sound nine main tones, and many of those rub against each other.</p>
-        <p>A bell can also be shaped so that its own tones are the chord you want. Then one blow rings all three notes and there are no other bells to clash with. Switch between the two while a tune plays: the notes asked for are the same.</p>
-        <p>The dot shows where the clapper lands. A clapper usually strikes the thick lip, but there one of the three notes hardly speaks, because that part of the wall stays almost still for it. Struck about a fifth of the way up, all three ring out. So chord bells are struck higher, some of them with a harder clapper. The wall is thinner there than founders would like.</p>
-        <p>In “One note, eight bells” the main tone never changes. Only the bell does, and the chord with it.</p>
-        <p>By one common model of roughness, three church bells are two to five times rougher than a chord bell just after the blow, and five to sixteen times after two seconds. Most of that comes from ringing one bell instead of three: a church bell alone is about as smooth. What the shape adds is the chord you asked for. We also tried three bells each shaped to fit the chord, and they were only a little smoother than church bells.</p>
-        <p>The keys ring the kind of bell chosen above. With chord bells, they ring whichever chord sounded last, moved to that note. A bell has room for three notes, so sevenths and ninths leave some out. On a computer, the letters A to K play too.</p>
-        <button type="button" id="midi">Connect a MIDI keyboard</button><p id="midiSay" role="status"></p>
-        <p>Every bell is struck to sound about equally loud, and the smaller ones are exact small copies. Founders make their small bells heavier than that.</p></details>
-    </div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
-    <div class="ask" id="ask">
-      <label for="notes">Name a chord</label>
-      <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="button" id="find">Find its bell</button></div>
-      <div class="chips" id="chips"></div>
-    </div>
-    <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
-    <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
-    </div>
+      <h1>Make your own bell.</h1>
+      <p>Pick a chord. The computer bends the bronze until one bell rings all of it.</p>
+      <div class="picks" id="chips" role="group" aria-label="Chords to try"></div>
+      <div class="field"><input id="notes" name="notes" aria-label="Your own chord" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Or type: Dm, C4 E G"><button type="button" id="find">Find its bell</button></div>
+      <div class="slot"></div>
+      <label class="slide" for="size"><span>Size</span><output id="sizeOut" for="size"></output><input id="size" type="range" min="0" max="1000"></label>
+      <label class="slide" for="hard"><span>Clapper</span><output id="hardOut" for="hard"></output><input id="hard" type="range" min="0" max="1000"></label>
+      <div class="more">
     <details id="casting">
-      <summary>Cast it in bronze</summary>
+      <summary>Cast it, flaws and all</summary>
       <p>The bell you drew is perfectly round. No casting is. Where the wall comes out a hair thicker and thinner by turns, each tone splits into two that are almost the same, and they drift in and out of step. Bell people call it warble.</p>
       <div class="two"><button type="button" id="cast">Cast it</button><button type="button" id="round" hidden>Make it round</button></div>
       <div id="castOn" hidden>
@@ -112,20 +60,87 @@
     </details>
     <details>
       <summary>What am I hearing?</summary>
-      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the wall doesn't swing in or out for that tone, though it still slides a little sideways there. Between them it swings, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
-      <p>Your ear also makes a single note out of the higher tones, which is why a bell can seem to sing a pitch that no part of it is ringing.</p>
-      <p>ct means cents: hundredths of the step from one piano key to the next.</p>
-      <h2>What is calculated, and what isn't</h2>
-      <p>Nothing is recorded. The pitches come from solving how solid bronze bends, and the loudness and fading from how the wall pushes the air, for a listener 5 metres away in the open. Three numbers are fitted to measurements of real bells: how fast bronze itself loses sound, how softly a clapper lands, and how big the clapper is. Playback is evened out, so a big bell isn't louder here than a small one.</p>
-      <p>These are predictions. A real casting would come out slightly different. Tuning bells by computer isn't new: a team in Eindhoven made major-third bells this way in the 1980s, and McLachlan and Hasell have designed harmonic bells in Australia.</p>
+      <p>A struck bell bends in many ways at once. Each way has its own note, set by how thick and how curved the wall is, so one bell rings a whole chord. The five windows are its deepest notes, with the names founders give them. Click one to hear it alone: its colour spreads over the bronze where the wall swings most. The movement is slowed down and enlarged. A real bell moves by hundredths of a millimetre.</p>
+      <p id="exact"></p>
+      <p id="sung"></p>
+      <p>Your ear also makes a single note out of the higher ones, which is why a bell can seem to sing a note that no part of it is ringing.</p>
+      <h2>What is calculated, and what isn’t</h2>
+      <p>Nothing is recorded. The notes come from solving how solid bronze bends, and the loudness and fading from how the wall pushes the air, for a listener 5 metres away in the open. Three numbers are fitted to measurements of real bells: how fast bronze itself loses sound, how softly a clapper lands, and how big the clapper is. Playback is evened out, so a big bell isn’t louder here than a small one.</p>
+      <p>These are predictions. A real casting would come out slightly different. Tuning bells by computer isn’t new: a team in Eindhoven made major-third bells this way in the 1980s, and McLachlan and Hasell have designed harmonic bells in Australia.</p>
       <p id="where"></p>
     </details>
+      </div>
+    </div>
+    <div id="carillon" role="tabpanel" aria-labelledby="tabPeal" hidden>
+      <h1>Ring a tune.</h1>
+      <p>A church needs three bells to ring a chord. Here one bell can hold it all.</p>
+      <div class="picks" id="tune" role="radiogroup" aria-label="What to ring"><button type="button" role="radio" data-tune="chimes">Westminster<small>the famous chimes</small></button><button type="button" role="radio" data-tune="note">One note<small>eight different bells</small></button><button type="button" role="radio" data-tune="circle">Eleven strokes<small>once round the keys</small></button><button type="button" role="radio" data-tune="own">Your own<small>type the chords</small></button></div>
+      <div id="own" class="field" hidden><input id="prog" aria-label="Your chords" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Am F C G"></div>
+      <div class="seg" role="radiogroup" aria-label="Which bells ring"><button type="button" role="radio" id="whoOne">Chord bells</button><button type="button" role="radio" id="whoChurch">Church bells</button><button type="button" role="radio" id="whoMine">Your bell</button></div>
+      <p class="acts"><button type="button" id="play" class="big">Play</button></p>
+      <p id="peal" class="fact"></p>
+      <div class="board"><button type="button" id="lower" aria-label="An octave lower">‹</button><div id="keys" role="group" aria-label="Keyboard"></div><button type="button" id="higher" aria-label="An octave higher">›</button></div>
+      <div class="more"><details><summary>What is a chord bell?</summary>
+        <p>Every bell rings a chord of its own, and a church bell's is a minor one. Three of them together sound nine main tones, and many of those rub against each other.</p>
+        <p>A bell can also be shaped so that its own tones are the chord you want. Then one blow rings all three notes and there are no other bells to clash with. Switch between the two while a tune plays: the notes asked for are the same.</p>
+        <p>A clapper usually strikes the thick lip, but there one of the three notes hardly speaks, because that part of the wall stays almost still for it. Struck about a fifth of the way up, all three ring out. So chord bells are struck higher, some of them with a harder clapper. The wall is thinner there than founders would like.</p>
+        <p>In “One note, eight bells” the main tone never changes. Only the bell does, and the chord with it.</p>
+        <p>By one common model of roughness, three church bells are two to five times rougher than a chord bell just after the blow, and five to sixteen times after two seconds. Most of that comes from ringing one bell instead of three: a church bell alone is about as smooth. What the shape adds is the chord you asked for. We also tried three bells each shaped to fit the chord, and they were only a little smoother than church bells.</p>
+        <p>The keys ring the kind of bell chosen above. With chord bells, they ring whichever chord sounded last, moved to that note. A bell has room for three notes, so sevenths and ninths leave some out. On a computer, the letters A to K play too.</p>
+        <p class="acts"><button type="button" id="hushed" aria-pressed="false">Hush the last chord as the next one rings</button></p>
+        <p class="acts"><button type="button" id="midi">Connect a MIDI keyboard</button></p><p id="midiSay" role="status"></p>
+        <p>Every bell is struck to sound about equally loud, and the smaller ones are exact small copies. Founders make their small bells heavier than that.</p></details></div>
+    </div>
+    <div id="lathe" role="tabpanel" aria-labelledby="tabTurn" hidden>
+      <h1>Tune it by hand.</h1>
+      <div id="before"><p>A bell seldom comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and a tone goes flat, and there is seldom a way back.</p>
+        <button type="button" id="roughGo" class="big">Cast it rough</button></div>
+      <div id="turning" hidden>
+        <div id="needles"></div>
+        <label class="slide" for="toolAt"><span>Tool, from lip to crown</span><output id="toolOut" for="toolAt"></output><input id="toolAt" type="range" min="2" max="92"></label>
+        <div class="two"><button type="button" id="cutting" class="big">Hold to cut</button><button type="button" id="hint">Where next?</button></div>
+        <p id="shavings"></p>
+        <div class="two"><button type="button" id="gauge" aria-pressed="true">Gauge: on</button><button type="button" id="again">New casting</button><button type="button" id="leave">Give up</button></div>
+        <details><summary>How to tune it</summary>
+          <p>The gauge shows, nine times enlarged, where the wall is thicker than planned. Find those places with the tool and cut them back.</p>
+          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts. Turn the gauge off and those bars are all you have: look for the place that moves the sharp tones and spares the rest. That is much harder.</p>
+          <p>To do it by ear, tap a tone's name. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
+          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up, and the bell is taken to be perfectly round, so it has no warble of its own to confuse the beats. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
+      </div>
+    </div>
+    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden>
+      <h1>3,112 bells on one map.</h1>
+      <p>Every point is a chord with a bell that rings it. Slide across and listen.</p>
+      <canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
+      <p class="key"><span><i class="ramp"></i>plain to strange</span><span><i class="split"></i>two bells ring this</span><span><i class="halves"></i>mould in halves</span></p>
+      <p class="acts"><button type="button" id="walk">Take a walk</button><button type="button" id="other" hidden>Hear the other bell</button><span id="been"></span></p>
+      <div class="slot"></div>
+      <div class="more"><details><summary>How to read this map</summary>
+        <p>Every bell here has the same main tone. Going right raises its second tone, going up raises its third. So each point is a chord of three notes.</p>
+        <p>Many shapes can ring the same chord. The map keeps the plainest one we could find, and the land rises with how far even that one departs from an ordinary bell: how much its shape is bent, and how far its lowest and highest main tones have slipped from their octaves.</p>
+        <p>Below the shoreline the second and third tones change places, so it mirrors the land above.</p>
+        <p>We expected to find chords no bell could ring. On this map there are none: at each of the 3,112 places we surveyed, the computer found a bell whose walls are neither too thin, too thick nor too sharply bent to cast. What a chord costs you is the rest of the bell.</p>
+        <p>The hatched country is harder to make. Those bells have a waist narrower than their shoulders, so the outer mould can't be lowered over the core in one piece. It would have to be made in halves. That is so for about four in ten places, and none of the plain ones.</p>
+        <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
+      </details></div>
+    </div>
+    <div class="cards" id="cards" role="group" aria-label="The five deepest notes. Choose one to hear it alone."></div>
+  </section>
+  <section class="stage" id="stage" aria-label="The bell">
+    <div id="hang"></div>
+    <svg id="belfry" role="group" aria-label="The bells this tune needs, at their true sizes"></svg>
+    <div class="under">
+      <p class="say" id="say" role="status">Starting. If this line stays, this viewer has stopped the page: open the file in a browser instead.</p>
+      <div class="tools"><button type="button" id="strike" class="big">Strike it</button><button type="button" id="open" aria-pressed="false">Cut it open</button><span class="seg" id="mode" role="radiogroup" aria-label="What pulling the wall does" hidden><button type="button" role="radio" aria-checked="true" id="bend">Bend</button><button type="button" role="radio" aria-checked="false" id="thick">Thicken</button></span><button type="button" id="undo" disabled>Undo</button></div>
+    </div>
   </section>
 </main>
+<svg id="marks" aria-hidden="true"></svg>
 <script>
 addEventListener('error', e => { const s = document.getElementById('say'); if (e.message && !window.strickle?.S.sol) { s.textContent = 'Strickle could not start here: ' + e.message + '. Try opening the file in a browser.'; s.classList.add('stop'); } });
 </script>
 <script>/*PEAL*/</script>
+<script>/*THREE*/</script>
 <script>/*SCRIPT*/</script>
 <script>/*ATLAS*/</script>
 </body>
