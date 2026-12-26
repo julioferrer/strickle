@@ -19,7 +19,9 @@ export function partialsFine(pts, D = 1, mat = BRONZE) {
   fine ??= new BellSolver(...FINE); const g = mesh(pts, D, ...FINE); fine.assemble(g.R, g.Z, mat);
   const m = [2, 3, 4].map(n => fine.modes(n, n === 4 ? 1 : 2, { shiftHz: 60 / D, steps: 18, vectors: false })); return PARTIALS.map(p => m[p.n - 2][p.k].f);
 }
-const centsOff = (f, target) => f.map((x, i) => 1200 * Math.log2(x / f[1]) - 100 * target[i]);
+// Targets are semitones on any common scale; null leaves a partial free. Errors are measured from a reference partial: the prime, or the first one set.
+export const refOf = target => target[1] !== null ? 1 : target.findIndex(t => t !== null);
+const centsOff = (f, target, k = refOf(target)) => f.map((x, i) => target[i] === null ? null : 1200 * Math.log2(x / f[k]) - 100 * (target[i] - target[k]));
 export const apply = (q, base = BASE) => base.map((p, i) => [i === base.length - 1 ? 0 : p[0] + SCALE[0] * q[3 * i], p[1] + SCALE[1] * q[3 * i + 1], p[2] * Math.exp(SCALE[2] * q[3 * i + 2])]);
 
 /** Frequencies (Hz) of the five partials for a profile with mouth diameter D metres. */
@@ -33,7 +35,7 @@ function evaluate(q, target, mu, base, mat, jac) {
   const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;
   let s; try { s = partials(pts, 1, mat, jac); } catch { return null; }
   if (s.modes.some(m => !m)) return null;
-  const f = s.modes.map(m => m.f), rows = [], r = [], cents = f.map((x, i) => 1200 * Math.log2(x / f[1]) - 100 * target[i]);
+  const f = s.modes.map(m => m.f), rows = [], r = [], ref = refOf(target), cents = centsOff(f, target);
   let G = null, dM = null;
   if (jac) {
     G = s.modes.map(m => shapeGradient(s.grid.R, s.grid.Z, solver.conn, mat, m));
@@ -41,7 +43,7 @@ function evaluate(q, target, mu, base, mat, jac) {
   }
   const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));
   const C = 1200 / Math.LN2;
-  for (const i of [0, 2, 3, 4]) { r.push(cents[i]); if (jac) rows.push(lnf[i].map((v, k) => C * (v - lnf[1][k]))); }
+  for (let i = 0; i < 5; i++) if (i !== ref && target[i] !== null) { r.push(cents[i]); if (jac) rows.push(lnf[i].map((v, k) => C * (v - lnf[ref][k]))); }
   const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };
   for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start
   for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth
@@ -56,7 +58,7 @@ export function solveLinear(A, b) {                                         // C
   for (let i = n - 1; i >= 0; i--) { let v = x[i]; for (let k = i + 1; k < n; k++) v -= A[k][i] * x[k]; x[i] = v / A[i][i]; }
   return x;
 }
-/** target: semitones from the prime [hum, 0, tierce, quint, nominal]. Returns { pts, cents, worst, move, iterations }. */
+/** target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
 export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;
@@ -86,7 +88,7 @@ export function descendFine(target, opt = {}) {
     const f = partialsFine(r.pts, 1, mat), cents = centsOff(f, target), worst = Math.max(...cents.map(Math.abs));
     if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };
     if (worst <= 2 * tol) break;
-    aim = target.map((t, i) => t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
+    aim = target.map((t, i) => t === null ? null : t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
   }
   return best;
 }
@@ -96,4 +98,19 @@ export function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}
   const list = [null, ...seeds]; while (list.length < starts) list.push(Array.from({ length: 33 }, () => rnd()));
   for (const [i, q0] of list.entries()) { const r = descendFine(target, { ...opt, q0 }); if (r && (!best || r.worst < best.worst)) best = { ...r, start: i }; if (best && best.worst <= good) break; }
   return best;
+}
+/** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
+ *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
+export function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, onTry = null, ...opt } = {}) {
+  let best = null, tries = 0;
+  const attempt = (pl, target, q0) => {
+    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
+    const cents = centsOff(r.f, pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
+    if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
+  };
+  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)); };
+  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
+  let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
+  return best && { ...best, tries };
 }

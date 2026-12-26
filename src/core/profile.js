@@ -21,7 +21,7 @@ export function mesh(pts, D = 1, ns = NS, nt = NT, warp = t => t) {
 }
 /** How far the wall is from folding over itself: the smallest ratio of a face's length to the mid-wall's, over short steps.
  *  1 on a straight wall, 1 - h/(2 x bend radius) at a bend, 0 at a cusp, negative when folded. */
-export function foldMargin(pts, steps = 96) {
+export function foldMargin(pts, steps = 320) {
   let lo = Infinity, prev = null;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12;
@@ -30,6 +30,11 @@ export function foldMargin(pts, steps = 96) {
     prev = p;
   }
   return lo;
+}
+/** Real outside measurements in metres: mouth diameter, height, thinnest and thickest wall. */
+export function sizeOf(pts, D = 1) {
+  const g = mesh(pts, D, 60, 1); let w = 0, lo = Infinity, hi = -Infinity, a = Infinity, b = 0; for (let i = 0; i < g.R.length; i++) { w = Math.max(w, g.R[i]); lo = Math.min(lo, g.Z[i]); hi = Math.max(hi, g.Z[i]); }
+  for (let i = 0; i <= 200; i++) { const h = sample(pts, i / 200)[2] * D; a = Math.min(a, h); b = Math.max(b, h); } return { mouth: 2 * w, height: hi - lo, thin: a, thick: b };
 }
 export function massOf({ R, Z, ns, nt }, rho) {                          // kg, trapezoid on the fine quads
   const m = 2 * nt + 1; let v = 0;
