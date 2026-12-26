@@ -1,0 +1,2 @@
+{ "name": "strickle", "version": "0.0.1", "private": true, "type": "module",
+  "scripts": { "spike": "node spikes/00-feasibility/t1.mjs" } }
