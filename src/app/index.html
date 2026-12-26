@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strickle</title>
+<meta name="description" content="Shape a bronze bell and hear it change, or name a chord and find the bell that rings it.">
+<meta name="theme-color" content="#c3d0c9">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <section class="stage" id="stage" aria-label="The bell">
+    <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Tap or press Enter to ring it."></canvas>
+    <svg id="marks" aria-hidden="true"></svg>
+    <h1>Strickle</h1>
+    <p class="say" id="say" role="status">Tap the bell to ring it. Drag the cut wall to reshape it.</p>
+    <div class="tools">
+      <div class="seg" role="radiogroup" aria-label="What dragging the wall does">
+        <button type="button" role="radio" aria-checked="true" id="bend">Bend</button><button type="button" role="radio" aria-checked="false" id="thick">Thicken</button>
+      </div>
+      <button type="button" id="undo" disabled>Undo</button>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="cards" id="cards" aria-label="The five main tones. Tap one to hear it alone."></div>
+    <p class="sung" id="sung"></p>
+    <form id="ask">
+      <label for="notes">Name a chord</label>
+      <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="submit" id="find">Find its bell</button></div>
+      <div class="chips" id="chips"></div>
+    </form>
+    <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
+    <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
+  </section>
+</main>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ export const CONTACT_SOFTNESS = .03;
 /** EMPIRICAL. Clapper ball diameter and mass, a trend through three real carillon clappers (Fletcher et al. 2002). */
 export const clapperFor = D => { const d = .167 * D * (D / 1.2) ** -.29; return { radius: d / 2, mass: 1.55 * IRON.rho * Math.PI / 6 * d ** 3 }; };
 
-const aWeight = f => { const q = f * f; return 1.2589 * 12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2)); };
+export const aWeight = f => { const q = f * f; return 1.2589 * 12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2)); };
 /** Strike first, then work out the sound. Every mode takes part in the strike; radiation is solved only for those that could be heard:
  *  within `floor` dB of the loudest if they all radiated perfectly, at most `most` of them. The rest are left silent.
  *  Each partial: { n, k, f, rate (1/s), gain [re, im] (Pa per unit modal displacement at the listener), amp (Pa), a, b }. */

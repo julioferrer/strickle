@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strickle</title>
+<meta name="description" content="Shape a bronze bell and hear it change, or name a chord and find the bell that rings it.">
+<meta name="theme-color" content="#c3d0c9">
+<style>:root{--wall:#c3d0c9;--wall2:#d5dfd9;--ink:#15302b;--dim:#48635c;--line:#8fa69d;--verd:#2f6f63;--cut:#a9591c;--stop:#8c2f1b;--card:#e2e9e4;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font:400 16px/1.35 Optima,Candara,"Noto Sans",system-ui,sans-serif;color:var(--ink);background:var(--wall);min-height:100dvh;-webkit-tap-highlight-color:transparent}
+main{display:grid;grid-template-rows:minmax(330px,1fr) auto;min-height:100dvh;max-width:560px;margin:auto}
+.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse 75% 60% at 42% 45%,var(--wall2),var(--wall));user-select:none;-webkit-user-select:none}
+#bell,#marks{position:absolute;left:0;top:44px;width:100%;height:calc(100% - 108px)}
+#bell{touch-action:none;cursor:pointer;outline:none}#bell:focus-visible{outline:2px solid var(--verd);outline-offset:-4px}
+#marks{pointer-events:none;overflow:visible}
+#marks text{font-size:13px;fill:var(--dim);font-variant-numeric:tabular-nums}
+h1{position:absolute;left:16px;top:12px;font-size:21px;font-weight:600;letter-spacing:.01em}
+.tools{position:absolute;right:12px;top:8px;display:flex;gap:8px}
+.say{position:absolute;left:16px;right:16px;bottom:10px;text-align:center;font-size:15px;line-height:1.3;color:var(--ink);text-wrap:balance;min-height:20px}
+.say.stop{color:var(--stop)}
+button,input{font:inherit;color:inherit}
+button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--verd);outline-offset:2px}
+.seg{display:flex}.seg button:first-child{border-radius:4px 0 0 4px}.seg button:last-child{border-radius:0 4px 4px 0;border-left:0}
+[aria-checked=true],[aria-pressed=true]{background:var(--ink);color:#eef3ef;border-color:var(--ink)}
+.panel{padding:10px 14px max(12px,env(safe-area-inset-bottom));background:var(--wall2);border-top:1px solid var(--line);display:grid;gap:10px}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.card{position:relative;min-width:0;min-height:74px;padding:6px 2px 9px;display:grid;align-content:center;justify-items:center;gap:1px;overflow:hidden;line-height:1.15}
+.card b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card span{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card i{position:absolute;left:0;bottom:0;height:4px;width:100%;transform-origin:left;transform:scaleX(0);background:var(--cut)}
+.card.asked{border-color:var(--cut);box-shadow:inset 0 0 0 1px var(--cut)}
+.card[aria-pressed=true] span{color:#c5d5cd}
+.sung{font-size:15px;color:var(--dim);min-height:20px}
+form{display:grid;gap:6px}label{font-size:15px}
+.row{display:flex;gap:8px}.row input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#f3f6f4;font-size:18px}
+#find{min-height:44px;background:var(--verd);border-color:var(--verd);color:#fff;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips button{white-space:nowrap;flex:1 0 auto}
+.slide{display:grid;grid-template-columns:58px 1fr 108px;align-items:center;gap:10px;min-height:32px}
+.slide output{font-size:14px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;line-height:1.15}
+input[type=range]{width:100%;accent-color:var(--verd);height:28px}
+@media(min-width:900px){main{max-width:none;grid-template:minmax(0,1fr)/minmax(0,1fr) 400px;height:100dvh}.panel{align-content:center;border-top:0;border-left:1px solid var(--line);padding:24px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="stage" id="stage" aria-label="The bell">
+    <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Tap or press Enter to ring it."></canvas>
+    <svg id="marks" aria-hidden="true"></svg>
+    <h1>Strickle</h1>
+    <p class="say" id="say" role="status">Tap the bell to ring it. Drag the cut wall to reshape it.</p>
+    <div class="tools">
+      <div class="seg" role="radiogroup" aria-label="What dragging the wall does">
+        <button type="button" role="radio" aria-checked="true" id="bend">Bend</button><button type="button" role="radio" aria-checked="false" id="thick">Thicken</button>
+      </div>
+      <button type="button" id="undo" disabled>Undo</button>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="cards" id="cards" aria-label="The five main tones. Tap one to hear it alone."></div>
+    <p class="sung" id="sung"></p>
+    <form id="ask">
+      <label for="notes">Name a chord</label>
+      <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="submit" id="find">Find its bell</button></div>
+      <div class="chips" id="chips"></div>
+    </form>
+    <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
+    <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
+  </section>
+</main>
+<script>const WORKER_SRC = "\"use strict\";\nconst m0 = (() => {\n\n// Vibration modes of a body of revolution, from 3D linear elasticity.\n//\n// The displacement is expanded in Fourier harmonics round the axis:\n//   u = ( U(r,z) cos nθ ,  V(r,z) sin nθ ,  W(r,z) cos nθ )      (r, θ, z components)\n// so a 3D problem becomes one small 2D problem per n, on the bell's cross-section.\n// Elements are 9-node biquadratic quads on a structured grid: ns along the profile, nt through the wall.\n// Node id = i*(2nt+1)+j, with i = 0..2ns along the profile and j = 0..2nt from inner to outer (or reverse).\n// Units are SI. Eigenvectors are normalised to ∫ρ|u|² r dr dz = 1 (no θ factor).\n\nconst g = Math.sqrt(0.6), GP = [-g, 0, g], GW = [5 / 9, 8 / 9, 5 / 9];\nconst L = [x => x * (x - 1) / 2, x => 1 - x * x, x => x * (x + 1) / 2];\nconst D = [x => x - 0.5, x => -2 * x, x => x + 0.5];\nconst SHAPE = [];\nfor (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) {\n  const N = new Float64Array(9), A = new Float64Array(9), B = new Float64Array(9);\n  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {\n    N[3 * i + j] = L[i](GP[p]) * L[j](GP[q]); A[3 * i + j] = D[i](GP[p]) * L[j](GP[q]); B[3 * i + j] = L[i](GP[p]) * D[j](GP[q]);\n  }\n  SHAPE.push({ N, A, B, w: GW[p] * GW[q] });\n}\n\nconst BRONZE = { E: 103e9, nu: 0.34, rho: 8700, name: 'bell bronze' };\n\nfunction connectivity(ns, nt) {\n  const m = 2 * nt + 1, out = new Int32Array(ns * nt * 9); let k = 0;\n  for (let e = 0; e < ns; e++) for (let t = 0; t < nt; t++)\n    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out[k++] = (2 * e + i) * m + 2 * t + j;\n  return out;\n}\n\n/** Element matrices K0, K1, K2 (K = K0 + n K1 + n² K2) and scalar mass, for 9 node positions.\n *  Returns the element's orientation (+1 or -1), or 0 if it is folded or reaches past the axis. */\nfunction element(R, Z, mat, k0, k1, k2, ms) {\n  k0.fill(0); k1.fill(0); k2.fill(0); ms.fill(0);\n  const { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu);\n  const a = new Float64Array(9), b = new Float64Array(9), c = new Float64Array(9); let side = 0;\n  for (const s of SHAPE) {\n    let r = 0, ra = 0, rb = 0, za = 0, zb = 0;\n    for (let i = 0; i < 9; i++) { r += s.N[i] * R[i]; ra += s.A[i] * R[i]; rb += s.B[i] * R[i]; za += s.A[i] * Z[i]; zb += s.B[i] * Z[i]; }\n    const J = ra * zb - rb * za, w = Math.abs(J) * r * s.w, sg = Math.sign(J);\n    if (!(r > 0) || !sg || (side && sg !== side)) return 0;\n    side = sg;\n    for (let i = 0; i < 9; i++) { a[i] = (s.A[i] * zb - s.B[i] * za) / J; b[i] = (s.B[i] * ra - s.A[i] * rb) / J; c[i] = s.N[i] / r; }\n    for (let i = 0; i < 9; i++) {\n      const ai = a[i], bi = b[i], ci = c[i], u = 81 * i;               // row block offset: 3i*27\n      for (let j = 0; j < 9; j++) {\n        const aj = a[j], bj = b[j], cj = c[j], v = u + 3 * j, cc = w * ci * cj, bb = w * bi * bj;\n        ms[9 * i + j] += rho * w * s.N[i] * s.N[j];\n        k0[v] += w * (d1 * (ai * aj + ci * cj) + d2 * (ai * cj + ci * aj)) + G * bb;  k2[v] += G * cc;               // UU\n        k1[v + 1] += w * (d1 * ci * cj + d2 * ai * cj - G * ci * (aj - cj));                                         // UV\n        k0[v + 2] += w * (d2 * (ai + ci) * bj + G * bi * aj);                                                        // UW\n        k1[v + 27] += w * (d1 * ci * cj + d2 * ci * aj - G * (ai - ci) * cj);                                        // VU\n        k0[v + 28] += G * (w * (ai - ci) * (aj - cj) + bb);  k2[v + 28] += d1 * cc;                                  // VV\n        k1[v + 29] += w * (d2 * ci * bj - G * bi * cj);                                                              // VW\n        k0[v + 54] += w * (d2 * bi * (aj + cj) + G * ai * bj);                                                       // WU\n        k1[v + 55] += w * (d2 * bi * cj - G * ci * bj);                                                              // WV\n        k0[v + 56] += d1 * bb + w * G * ai * aj;  k2[v + 56] += G * cc;                                              // WW\n      }\n    }\n  }\n  return side;\n}\n\n/** Reusable workspace for one grid size. */\nclass BellSolver {\n  constructor(ns, nt) {\n    this.ns = ns; this.nt = nt; this.conn = connectivity(ns, nt);\n    this.nodes = (2 * ns + 1) * (2 * nt + 1); this.N = 3 * this.nodes; this.bw = 3 * (3 * (2 * nt + 1));\n    const s = this.N * this.bw;\n    this.K0 = new Float64Array(s); this.K1 = new Float64Array(s); this.K2 = new Float64Array(s); this.M = new Float64Array(s);\n    this.K = new Float64Array(s); this.A = new Float64Array(s);\n    this.k0 = new Float64Array(729); this.k1 = new Float64Array(729); this.k2 = new Float64Array(729); this.ms = new Float64Array(81);\n  }\n\n  /** Assemble for node positions R, Z (metres). `clamp` lists node ids held fixed. Nodes on the axis are made regular. */\n  assemble(R, Z, mat, clamp = []) {\n    const { conn, bw, K0, K1, K2, M, k0, k1, k2, ms } = this, rr = new Float64Array(9), zz = new Float64Array(9);\n    K0.fill(0); K1.fill(0); K2.fill(0); M.fill(0); let side = 0;\n    for (let e = 0; e < conn.length; e += 9) {\n      for (let i = 0; i < 9; i++) { rr[i] = R[conn[e + i]]; zz[i] = Z[conn[e + i]]; }\n      const o = element(rr, zz, mat, k0, k1, k2, ms);\n      if (!o || (side && o !== side)) throw new Error('shape cannot be solved (wall folds over itself)');\n      side = o;\n      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {\n        const I = 3 * conn[e + i], J = 3 * conn[e + j];\n        if (J > I) continue;\n        for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) {\n          if (J + q > I + p) continue;\n          const at = (I + p) * bw + I + p - J - q, el = (3 * i + p) * 27 + 3 * j + q;\n          K0[at] += k0[el]; K1[at] += k1[el]; K2[at] += k2[el];\n          if (p === q) M[at] += ms[9 * i + j];\n        }\n      }\n    }\n    let rmax = 0; for (const r of R) if (r > rmax) rmax = r;\n    this.axis = []; for (let i = 0; i < R.length; i++) if (R[i] < 1e-9 * rmax) this.axis.push(i);\n    this.clamp = clamp;\n    let s = 0; for (let i = 0; i < this.N; i++) s += K0[i * bw]; this.penalty = 1e5 * s / this.N;\n  }\n\n  /** Lowest `count` elastic modes for harmonic n, ascending. Rigid-body motions are dropped. */\n  modes(n, count = 3, { shiftHz = 60, steps = 2 * count + 14, vectors = true, minHz = 0.02 * shiftHz } = {}) {\n    const { N, bw, K, A, K0, K1, K2, M, penalty: P } = this;\n    for (let i = 0; i < K.length; i++) K[i] = K0[i] + n * K1[i] + n * n * K2[i];\n    for (const c of this.clamp) for (let q = 0; q < 3; q++) K[(3 * c + q) * bw] += P;\n    for (const c of this.axis) {                                        // finite strain at r = 0\n      if (n === 1) { K[3 * c * bw] += P; K[(3 * c + 1) * bw] += P; K[(3 * c + 1) * bw + 1] += P; K[(3 * c + 2) * bw] += P; }\n      else { K[3 * c * bw] += P; K[(3 * c + 1) * bw] += P; if (n) K[(3 * c + 2) * bw] += P; }\n    }\n    const shift = (2 * Math.PI * shiftHz) ** 2;\n    for (let i = 0; i < A.length; i++) A[i] = K[i] + shift * M[i];\n    cholesky(A, N, bw);\n    const mul = (x, y) => {\n      y.fill(0);\n      for (let i = 0; i < N; i++) {\n        const o = i * bw, xi = x[i], top = Math.min(bw - 1, i); let v = M[o] * xi;\n        for (let k = 3; k <= top; k += 3) { const m = M[o + k]; v += m * x[i - k]; y[i - k] += m * xi; }   // mass couples like components only\n        y[i] += v;\n      }\n      return y;\n    };\n    const dot = (a, b) => { let v = 0; for (let i = 0; i < N; i++) v += a[i] * b[i]; return v; };\n    // Shift-invert Lanczos with full reorthogonalisation in the mass inner product.\n    const Q = [], MQ = [], al = [], be = [], m = Math.min(steps, N);\n    let q = new Float64Array(N), mq = new Float64Array(N), seed = 7;\n    for (let i = 0; i < N; i++) { seed = seed * 16807 % 2147483647; q[i] = seed / 2147483647 - 0.5; }\n    q = bandSolve(A, N, bw, mul(q, mq)).slice(); mq = mul(q, new Float64Array(N));\n    let nr = Math.sqrt(dot(q, mq));\n    for (let j = 0; j < m; j++) {\n      for (let i = 0; i < N; i++) { q[i] /= nr; mq[i] /= nr; }\n      Q.push(q); MQ.push(mq);\n      const w = bandSolve(A, N, bw, mq.slice());\n      al.push(dot(w, mq));\n      for (let pass = 0; pass < 2; pass++) for (let k = 0; k <= j; k++) { const h = dot(w, MQ[k]), qk = Q[k]; for (let i = 0; i < N; i++) w[i] -= h * qk[i]; }\n      mq = mul(w, new Float64Array(N)); nr = Math.sqrt(Math.max(0, dot(w, mq))); be.push(nr); q = w;\n      if (nr < 1e-13 * al[0]) break;\n    }\n    const k = Q.length, { d, V } = tridiagonal(al, be, k), order = [...d.keys()].sort((i, j) => d[j] - d[i]), out = [];\n    for (const e of order) {\n      const lambda = 1 / d[e] - shift, f = Math.sqrt(Math.max(0, lambda)) / (2 * Math.PI);\n      if (f < minHz) continue;\n      const mode = { n, f, lambda, residual: Math.abs(be[k - 1] * V[(k - 1) * k + e] / d[e]) };\n      if (vectors) { const x = mode.x = new Float64Array(N); for (let j = 0; j < k; j++) { const c = V[j * k + e], qj = Q[j]; for (let i = 0; i < N; i++) x[i] += c * qj[i]; } }\n      out.push(mode);\n      if (out.length === count) break;\n    }\n    return out;\n  }\n}\n\nfunction cholesky(A, N, bw) {\n  for (let i = 0; i < N; i++) {\n    const oi = i * bw + i, lo = Math.max(0, i - bw + 1);\n    for (let j = lo; j <= i; j++) {\n      const oj = j * bw + j; let v = A[oi - j];\n      for (let k = Math.max(lo, j - bw + 1); k < j; k++) v -= A[oi - k] * A[oj - k];\n      if (i === j) { if (!(v > 0)) throw new Error('shape cannot be solved (degenerate mesh)'); A[oi - j] = Math.sqrt(v); } else A[oi - j] = v / A[oj - j];\n    }\n  }\n}\nfunction bandSolve(A, N, bw, y) {\n  for (let i = 0; i < N; i++) { const o = i * bw + i; let v = y[i]; for (let k = Math.max(0, i - bw + 1); k < i; k++) v -= A[o - k] * y[k]; y[i] = v / A[o - i]; }\n  for (let i = N - 1; i >= 0; i--) { const o = i * bw + i, v = y[i] /= A[o - i]; for (let k = Math.max(0, i - bw + 1); k < i; k++) y[k] -= A[o - k] * v; }\n  return y;\n}\n/** Eigenpairs of a symmetric tridiagonal matrix (implicit QL). V is k×k, columns are eigenvectors. */\nfunction tridiagonal(al, be, k) {\n  const d = Float64Array.from(al), e = new Float64Array(k), V = new Float64Array(k * k);\n  for (let i = 0; i < k; i++) { V[i * k + i] = 1; if (i < k - 1) e[i] = be[i]; }\n  for (let l = 0; l < k; l++) for (let iter = 0; iter < 60; iter++) {\n    let m = l; for (; m < k - 1; m++) if (Math.abs(e[m]) <= 1e-16 * (Math.abs(d[m]) + Math.abs(d[m + 1]))) break;\n    if (m === l) break;\n    let gg = (d[l + 1] - d[l]) / (2 * e[l]), r = Math.hypot(gg, 1); gg = d[m] - d[l] + e[l] / (gg + (gg >= 0 ? r : -r));\n    let s = 1, c = 1, p = 0, i = m - 1;\n    for (; i >= l; i--) {\n      let f = s * e[i]; const b = c * e[i]; r = Math.hypot(f, gg); e[i + 1] = r;\n      if (r === 0) { d[i + 1] -= p; e[m] = 0; break; }\n      s = f / r; c = gg / r; gg = d[i + 1] - p; r = (d[i] - gg) * s + 2 * c * b; p = s * r; d[i + 1] = gg + p; gg = c * r - b;\n      for (let j = 0; j < k; j++) { f = V[j * k + i + 1]; V[j * k + i + 1] = s * V[j * k + i] + c * f; V[j * k + i] = c * V[j * k + i] - s * f; }\n    }\n    if (r === 0 && i >= l) continue;\n    d[l] -= p; e[l] = gg; e[m] = 0;\n  }\n  return { d, V };\n}\n\n/** Grid from two matched polylines of 2ns+1 points [r,z] each. */\nfunction gridFromSurfaces(inner, outer, nt) {\n  const n = inner.length, m = 2 * nt + 1, R = new Float64Array(n * m), Z = new Float64Array(n * m);\n  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const t = j / (m - 1); R[i * m + j] = inner[i][0] * (1 - t) + outer[i][0] * t; Z[i * m + j] = inner[i][1] * (1 - t) + outer[i][1] * t; }\n  return { R, Z, ns: (n - 1) / 2, nt };\n}\n/** Split every element in two along the profile, keeping the same (quadratic) geometry. */\nfunction refine({ R, Z, ns, nt }) {\n  const m = 2 * nt + 1, n = 4 * ns + 1, R2 = new Float64Array(n * m), Z2 = new Float64Array(n * m);\n  for (let i = 0; i < n; i++) { const e = Math.min(ns - 1, i >> 2), x = (i - 4 * e) / 2 - 1; for (let j = 0; j < m; j++) for (let a = 0; a < 3; a++) { const w = L[a](x), s = (2 * e + a) * m + j; R2[i * m + j] += w * R[s]; Z2[i * m + j] += w * Z[s]; } }\n  return { R: R2, Z: Z2, ns: 2 * ns, nt };\n}\nfunction solveModes(grid, mat, n, count, opts) { const s = new BellSolver(grid.ns, grid.nt); s.assemble(grid.R, grid.Z, mat, opts?.clamp); return s.modes(n, count, opts); }\n\nreturn { BellSolver, BRONZE };\n})();\nconst m1 = (() => {\n\n// A bell profile: control points [r, z, h] (mid-wall radius, height, wall thickness) from lip to crown centre,\n// joined by a Catmull-Rom spline. Lengths are in units of the mouth diameter; D gives metres.\nconst NS = 20, NT = 1;\n\nfunction sample(pts, t) {                                         // t in 0..1 -> [r, z, h]\n  const n = pts.length - 1, x = Math.min(t * n, n - 1e-9), i = Math.floor(x), u = x - i;\n  const a = pts[i ? i - 1 : 0], b = pts[i], c = pts[i + 1], d = i + 2 <= n ? pts[i + 2] : [-b[0], b[1], b[2]], o = [0, 0, 0];   // past the axis: mirror image, so the crown is smooth\n  for (let k = 0; k < 3; k++) o[k] = .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u);\n  return o;\n}\n/** Structured FEM grid. Wall nodes sit on the local normal; j runs from outside to inside. */\nfunction mesh(pts, D = 1, ns = NS, nt = NT, warp = t => t) {\n  const m = 2 * nt + 1, n = 2 * ns + 1, R = new Float64Array(n * m), Z = new Float64Array(n * m);\n  for (let i = 0; i < n; i++) {\n    const t = warp(i / (n - 1)), [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4));\n    let tr = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tr, tz) || 1; tr /= l; tz /= l;\n    const end = i === n - 1; if (end) { tr = -1; tz = 0; }                // exact, by symmetry\n    for (let j = 0; j < m; j++) { const o = h * (.5 - j / (m - 1)); R[i * m + j] = end ? 0 : D * (r + tz * o); Z[i * m + j] = D * (z - tr * o); }\n  }\n  return { R, Z, ns, nt };\n}\n/** How far the wall is from folding over itself: the smallest ratio of a face's length to the mid-wall's, over short steps.\n *  1 on a straight wall, 1 - h/(2 x bend radius) at a bend, 0 at a cusp, negative when folded. */\nfunction foldMargin(pts, steps = 320) {\n  let lo = Infinity, prev = null;\n  for (let i = 0; i <= steps; i++) {\n    const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12;\n    const end = i === steps, tr = end ? -1 : (b[0] - a[0]) / l, tz = end ? 0 : (b[1] - a[1]) / l, o = h / 2, p = [r, z, r + tz * o, z - tr * o, r - tz * o, z + tr * o];\n    if (prev) { const dr = p[0] - prev[0], dz = p[1] - prev[1], q = dr * dr + dz * dz || 1e-18; lo = Math.min(lo, ((p[2] - prev[2]) * dr + (p[3] - prev[3]) * dz) / q, ((p[4] - prev[4]) * dr + (p[5] - prev[5]) * dz) / q); }\n    prev = p;\n  }\n  return lo;\n}\n/** Real outside measurements in metres: mouth diameter, height, thinnest and thickest wall. */\nfunction sizeOf(pts, D = 1) {\n  const g = mesh(pts, D, 60, 1); let w = 0, lo = Infinity, hi = -Infinity, a = Infinity, b = 0; for (let i = 0; i < g.R.length; i++) { w = Math.max(w, g.R[i]); lo = Math.min(lo, g.Z[i]); hi = Math.max(hi, g.Z[i]); }\n  for (let i = 0; i <= 200; i++) { const h = sample(pts, i / 200)[2] * D; a = Math.min(a, h); b = Math.max(b, h); } return { mouth: 2 * w, height: hi - lo, thin: a, thick: b };\n}\nfunction massOf({ R, Z, ns, nt }, rho) {                          // kg, trapezoid on the fine quads\n  const m = 2 * nt + 1; let v = 0;\n  for (let i = 0; i < 2 * ns; i++) for (let j = 0; j < 2 * nt; j++) { const k = i * m + j, q = [k, k + m, k + m + 1, k + 1]; let A = 0, rc = 0; for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4], w = R[a] * Z[b] - R[b] * Z[a]; A += w / 2; rc += (R[a] + R[b]) * w / 6; } v += Math.abs(2 * Math.PI * rc); void A; }\n  return v * rho;\n}\n\nreturn { mesh, foldMargin, NS, NT };\n})();\nconst m2 = (() => {\n\n// How each eigenvalue responds to moving any mesh node (Hellmann-Feynman): dλ/dp = xᵀ(∂K/∂p − λ ∂M/∂p)x, with xᵀMx = 1.\n// The element energy xᵀKx − λxᵀMx is evaluated straight from strains, then differentiated analytically\n// with respect to the nine node positions.\nconst g = Math.sqrt(0.6), GP = [-g, 0, g], GW = [5 / 9, 8 / 9, 5 / 9];\nconst L = [x => x * (x - 1) / 2, x => 1 - x * x, x => x * (x + 1) / 2], D = [x => x - .5, x => -2 * x, x => x + .5];\nconst S = [];\nfor (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) { const N = [], A = [], B = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { N.push(L[i](GP[p]) * L[j](GP[q])); A.push(D[i](GP[p]) * L[j](GP[q])); B.push(L[i](GP[p]) * D[j](GP[q])); } S.push({ N, A, B, w: GW[p] * GW[q] }); }\n\n/** Returns { dR, dZ }: derivative of ln f with respect to each node's r and z (1/m). */\nfunction shapeGradient(R, Z, conn, mat, mode) {\n  const { n, lambda, x } = mode, { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu);\n  const dR = new Float64Array(R.length), dZ = new Float64Array(R.length);\n  for (let e = 0; e < conn.length; e += 9) for (const s of S) {\n    // geometry and field derivatives in the parent element (a, b)\n    let r = 0, ra = 0, rb = 0, za = 0, zb = 0, U = 0, V = 0, W = 0, Ua = 0, Ub = 0, Va = 0, Vb = 0, Wa = 0, Wb = 0;\n    for (let i = 0; i < 9; i++) {\n      const k = conn[e + i], N = s.N[i], A = s.A[i], B = s.B[i], u = x[3 * k], v = x[3 * k + 1], w = x[3 * k + 2];\n      r += N * R[k]; ra += A * R[k]; rb += B * R[k]; za += A * Z[k]; zb += B * Z[k];\n      U += N * u; V += N * v; W += N * w; Ua += A * u; Ub += B * u; Va += A * v; Vb += B * v; Wa += A * w; Wb += B * w;\n    }\n    const J = ra * zb - rb * za, sg = Math.sign(J), dr = (a, b) => (a * zb - b * za) / J, dz = (a, b) => (b * ra - a * rb) / J;\n    const Ur = dr(Ua, Ub), Uz = dz(Ua, Ub), Vr = dr(Va, Vb), Vz = dz(Va, Vb), Wr = dr(Wa, Wb), Wz = dz(Wa, Wb);\n    const e1 = Ur, e2 = (U + n * V) / r, e3 = Wz, g1 = Uz + Wr, g2 = Vr - (V + n * U) / r, g3 = Vz - n * W / r;\n    const s1 = d1 * e1 + d2 * (e2 + e3), s2 = d1 * e2 + d2 * (e1 + e3), s3 = d1 * e3 + d2 * (e1 + e2), t1 = G * g1, t2 = G * g2, t3 = G * g3;\n    const dens = s1 * e1 + s2 * e2 + s3 * e3 + t1 * g1 + t2 * g2 + t3 * g3 - lambda * rho * (U * U + V * V + W * W), w0 = s.w * Math.abs(J) * r;\n    // d(energy)/dr at fixed parent derivatives: weight r, hoop and shear terms\n    const byR = s.w * Math.abs(J) * dens + w0 * 2 * (-s2 * e2 + t2 * (V + n * U) / r + t3 * n * W / r) / r;\n    // Moving node k by (δr, δz) changes gradients by: δ(∂f/∂x) = −Σ ∂f/∂y · ∂(δy)/∂x, and |J| by the divergence.\n    const Prr = 2 * w0 * (s1 * Ur + t2 * Vr + t1 * Wr), Przr = 2 * w0 * (t1 * Ur + t3 * Vr + s3 * Wr);   // coefficients of ∂δr/∂r, ∂δr/∂z\n    const Pzr = 2 * w0 * (s1 * Uz + t2 * Vz + t1 * Wz), Pzz = 2 * w0 * (t1 * Uz + t3 * Vz + s3 * Wz);    // of ∂δz/∂r, ∂δz/∂z\n    for (let i = 0; i < 9; i++) {\n      const k = conn[e + i], Nr = (s.A[i] * zb - s.B[i] * za) / J, Nz = (s.B[i] * ra - s.A[i] * rb) / J;\n      dR[k] += w0 * dens * Nr - Prr * Nr - Przr * Nz + byR * s.N[i];\n      dZ[k] += w0 * dens * Nz - Pzr * Nr - Pzz * Nz;\n    }\n  }\n  const c = 1 / (2 * lambda); for (let i = 0; i < dR.length; i++) { dR[i] *= c; dZ[i] *= c; }           // d ln f = dλ / 2λ\n  return { dR, dZ };\n}\n\nreturn { shapeGradient };\n})();\nconst m3 = (() => {\nconst { BellSolver, BRONZE } = m0;\nconst { shapeGradient } = m2;\nconst { mesh, foldMargin, NS, NT } = m1;\n// Inverse design: find a castable profile whose five principal partials hit a target.\n// Partials are labelled by (n, order within n). Inside one harmonic, modes of a bell repel rather than cross\n// as the shape changes, so \"second mode of n = 2\" is a continuous label even when the mode's character changes.\n\n\n\n\nconst FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it\n\nconst PARTIALS = [{ name: 'hum', n: 2, k: 0 }, { name: 'prime', n: 2, k: 1 }, { name: 'tierce', n: 3, k: 0 }, { name: 'quint', n: 3, k: 1 }, { name: 'nominal', n: 4, k: 0 }];\n/** Twelfth and upper octave. With the nominal they set the strike note, so chord bells steer them too, gently: harmonics 3 and 4 of half the nominal. */\nconst UPPER = [{ name: 'twelfth', n: 5, k: 0 }, { name: 'upper octave', n: 6, k: 0 }];\nconst ALL = [...PARTIALS, ...UPPER], HARMONIES = [2, 3, 4, 5, 6], MANY = n => n < 4 ? 2 : 1;\nconst withUpper = t => t[4] === null ? t : [...t.slice(0, 5), t[4] + 7.01955, t[4] + 12];\nconst BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];\nconst LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wall in mouth diameters: 16 mm to 105 mm at 1 m. fold: see foldMargin\nconst worstOf = c => Math.max(...c.slice(0, 5).map(Math.abs));               // the upper two are wishes, not promises\nconst SOFT = .1;                                                          // .03 leaves a major bell's strike note a semitone flat, .3 is slow and bends shapes further\nconst SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h\n\nconst solver = new BellSolver(NS, NT);\nlet fine = null;\n/** Partials on the converged mesh. Slower; use for anything reported to a person. */\nfunction partialsFine(pts, D = 1, mat = BRONZE, count = 5) {\n  fine ??= new BellSolver(...FINE); const g = mesh(pts, D, ...FINE); fine.assemble(g.R, g.Z, mat);\n  const m = HARMONIES.slice(0, count - 2).map(n => fine.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors: false })); return ALL.slice(0, count).map(p => m[p.n - 2][p.k].f);\n}\n// Targets are semitones on any common scale; null leaves a partial free. Errors are measured from a reference partial: the prime, or the first one set.\nconst refOf = target => target[1] !== null ? 1 : target.findIndex(t => t !== null);\nconst centsOff = (f, target, k = refOf(target)) => f.map((x, i) => target[i] === null ? null : 1200 * Math.log2(x / f[k]) - 100 * (target[i] - target[k]));\nconst apply = (q, base = BASE) => base.map((p, i) => [i === base.length - 1 ? 0 : p[0] + SCALE[0] * q[3 * i], p[1] + SCALE[1] * q[3 * i + 1], p[2] * Math.exp(SCALE[2] * q[3 * i + 2])]);\n\n/** Frequencies (Hz) of the five partials for a profile with mouth diameter D metres. */\nfunction partials(pts, D = 1, mat = BRONZE, vectors = false, count = 5) {\n  const g = mesh(pts, D); solver.assemble(g.R, g.Z, mat);\n  const m = HARMONIES.slice(0, count - 2).map(n => solver.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors }));\n  return { grid: g, modes: ALL.slice(0, count).map(p => m[p.n - 2][p.k]) };\n}\n\nfunction evaluate(q, target, mu, base, mat, jac) {\n  const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;\n  let s; try { s = partials(pts, 1, mat, jac, target.length); } catch { return null; }\n  if (s.modes.some(m => !m)) return null;\n  const f = s.modes.map(m => m.f), rows = [], r = [], ref = refOf(target), cents = centsOff(f, target);\n  let G = null, dM = null;\n  if (jac) {\n    G = s.modes.map(m => shapeGradient(s.grid.R, s.grid.Z, solver.conn, mat, m));\n    dM = q.map((_, k) => { const d = q.slice(); d[k] += 1e-5; const h = mesh(apply(d, base)); return [h.R.map((v, i) => (v - g0.R[i]) / 1e-5), h.Z.map((v, i) => (v - g0.Z[i]) / 1e-5)]; });\n  }\n  const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));\n  const C = 1200 / Math.LN2;\n  for (let i = 0; i < target.length; i++) if (i !== ref && target[i] !== null) { const w = i < 5 ? 1 : SOFT; r.push(w * cents[i]); if (jac) rows.push(lnf[i].map((v, k) => w * C * (v - lnf[ref][k]))); }\n  const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };\n  for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start\n  for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth\n  for (let i = 0; i < base.length; i++) { const h = pts[i][2], k = 3 * i + 2, lo = Math.log(LIMITS.hMin * 1.03 / h), hi = Math.log(h / (LIMITS.hMax * .97)), w = 400; push(w * Math.max(0, lo), [[k, lo > 0 ? -w * SCALE[2] : 0]]); push(w * Math.max(0, hi), [[k, hi > 0 ? w * SCALE[2] : 0]]); }\n  let cost = 0; for (const v of r) cost += v * v;\n  return { r, rows, cost, cents, f, pts };\n}\nfunction solveLinear(A, b) {                                         // Cholesky, A symmetric positive definite, destroyed\n  const n = b.length, x = Float64Array.from(b);\n  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let v = A[i][j]; for (let k = 0; k < j; k++) v -= A[i][k] * A[j][k]; A[i][j] = i === j ? Math.sqrt(Math.max(v, 1e-12)) : v / A[j][j]; }\n  for (let i = 0; i < n; i++) { let v = x[i]; for (let k = 0; k < i; k++) v -= A[i][k] * x[k]; x[i] = v / A[i][i]; }\n  for (let i = n - 1; i >= 0; i--) { let v = x[i]; for (let k = i + 1; k < n; k++) v -= A[k][i] * x[k]; x[i] = v / A[i][i]; }\n  return x;\n}\n/** target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */\nfunction descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25 } = {}) {\n  const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;\n  let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;\n  const MU = 1.5;                                                          // keeps pulling towards smooth and familiar once on target\n  let last = Infinity;\n  for (; it < maxIter; it++) {\n    const w = worstOf(c.cents); if (w <= tol && mu <= MU && c.cost > .97 * last) break;\n    last = mu <= MU ? c.cost : Infinity;\n    const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);\n    c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });\n    let ok = false;\n    for (let t = 0; t < 7 && !ok; t++) {\n      const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);\n      const c2 = evaluate(q2, target, mu, base, mat, false);\n      if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;\n    }\n    if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }\n    mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true);\n  }\n  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };\n}\n/** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */\nfunction descendFine(target, opt = {}) {\n  const tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;\n  for (let round = 0; round < 5; round++) {\n    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;\n    const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents);\n    if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };\n    if (worst <= 2 * tol) break;\n    aim = target.map((t, i) => t === null ? null : t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;\n  }\n  return best;\n}\n/** Several starts; keeps the first that converges, else the closest. Errors are from the fine mesh. */\nfunction design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}) {\n  let s = seed * 7919 + 13, best = null; const good = 2 * (opt.tol ?? .5), rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;\n  const list = [null, ...seeds]; while (list.length < starts) list.push(Array.from({ length: 33 }, () => rnd()));\n  for (const [i, q0] of list.entries()) { const r = descendFine(target, { ...opt, q0 }); if (r && (!best || r.worst < best.worst)) best = { ...r, start: i }; if (best && best.worst <= good) break; }\n  return best;\n}\n/** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.\n *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */\nfunction designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {\n  let best = null, tries = 0;\n  const attempt = (pl, target, q0) => {\n    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;\n    const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);\n    if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;\n  };\n  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };\n  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };\n  let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;\n  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };\n  return best && { ...best, tries };\n}\n\nreturn { designNotes, partialsFine, PARTIALS, UPPER };\n})();\nconst m4 = (() => {\n\n// Sound radiated by a vibrating body of revolution: direct boundary-element solution of the exterior Helmholtz equation,\n// one Fourier harmonic at a time. Time factor e^{-iωt}. The surface is a chain of straight segments [r,z] whose normal\n// points into the air; pressure and normal velocity are constant on each segment.\nconst AIR = { c: 343, rho: 1.205 };                                // about 20 °C\n\nconst GL = new Map();\nfunction gauss(n) {                                                       // Gauss-Legendre nodes and weights on 0..1\n  if (GL.has(n)) return GL.get(n);\n  const x = new Float64Array(n), w = new Float64Array(n);\n  for (let i = 0; i < n; i++) { let z = Math.cos(Math.PI * (i + .75) / (n + .5)), d = 1; for (let k = 0; k < 50; k++) { let a = 1, b = 0; for (let j = 0; j < n; j++) { const c = b; b = a; a = ((2 * j + 1) * z * b - j * c) / (j + 1); } d = n * (z * a - b) / (z * z - 1); const dz = a / d; z -= dz; if (Math.abs(dz) < 1e-15) break; } x[i] = (1 - z) / 2; w[i] = 1 / ((1 - z * z) * d * d); }\n  const o = { x, w }; GL.set(n, o); return o;\n}\n// Integral over θ of G cos nθ and ∂G/∂n_y cos nθ for a source ring (r,z) with normal (nr,nz) seen from (r0,z0). Result in OUT.\nconst OUT = new Float64Array(4);\nfunction ring(r0, z0, r, z, nr, nz, n, k, m) {\n  const dz = z - z0, d2 = (r - r0) ** 2 + dz * dz, rr = r * r0; OUT.fill(0);\n  if (rr < 1e-14) { if (n) return; const R = Math.sqrt(d2), g = 1 / (2 * R), c = Math.cos(k * R), s = Math.sin(k * R), q = (nr * (r - r0) + nz * dz) / (R * R); OUT[0] = g * c; OUT[1] = g * s; OUT[2] = g * q * (-k * R * s - c); OUT[3] = g * q * (k * R * c - s); return; }\n  const a = Math.min(4, Math.max(1e-7, Math.sqrt(d2 / rr))), U = Math.asinh(Math.PI / a), { x, w } = gauss(m);   // sinh map: dense near θ = 0\n  for (let i = 0; i < m; i++) {\n    const u = U * x[i], t = a * Math.sinh(u), h = Math.sin(t / 2), R2 = d2 + 4 * rr * h * h, R = Math.sqrt(R2), ct = 1 - 2 * h * h;\n    const f = w[i] * U * a * Math.cosh(u) * Math.cos(n * t) / (2 * Math.PI * R), c = Math.cos(k * R) * f, s = Math.sin(k * R) * f, q = (nr * (r - r0 * ct) + nz * dz) / R2;\n    OUT[0] += c; OUT[1] += s; OUT[2] += q * (-k * R * s - c); OUT[3] += q * (k * R * c - s);\n  }\n}\n/** Segment mid-points, normals, lengths. `chain` runs so that (dz, -dr) points into the air. */\nfunction surface(chain) {\n  const s = []; for (let i = 0; i + 1 < chain.length; i++) { const [r1, z1] = chain[i], [r2, z2] = chain[i + 1], l = Math.hypot(r2 - r1, z2 - z1); if (l < 1e-12) continue; s.push({ r1, z1, r2, z2, l, r: (r1 + r2) / 2, z: (z1 + z2) / 2, nr: (z2 - z1) / l, nz: -(r2 - r1) / l }); }\n  return s;\n}\n// Adds the integral over part [a,b] of segment e, seen from (r0,z0). Splits when the point is close.\nfunction segment(e, r0, z0, n, k, m, a, b, depth, acc) {\n  const mid = (a + b) / 2, len = (b - a) * e.l, d = Math.hypot(e.r1 + (e.r2 - e.r1) * mid - r0, e.z1 + (e.z2 - e.z1) * mid - z0);\n  if (d < 1.1 * len && depth < 7) { segment(e, r0, z0, n, k, m, a, mid, depth + 1, acc); segment(e, r0, z0, n, k, m, mid, b, depth + 1, acc); return; }\n  const { x, w } = gauss(d < 3 * len ? 4 : 2);\n  for (let i = 0; i < x.length; i++) { const t = a + (b - a) * x[i], r = e.r1 + (e.r2 - e.r1) * t; ring(r0, z0, r, e.z1 + (e.z2 - e.z1) * t, e.nr, e.nz, n, k, m); const v = w[i] * len * r; for (let q = 0; q < 4; q++) acc[q] += v * OUT[q]; }\n}\nfunction selfTerm(e, n, k, m, acc) {                                      // singular segment: s = t² removes the logarithm\n  const { x, w } = gauss(8);\n  for (const sg of [-1, 1]) for (let i = 0; i < 8; i++) { const t = x[i] * x[i] * .5, u = .5 + sg * t, r = e.r1 + (e.r2 - e.r1) * u; ring(e.r, e.z, r, e.z1 + (e.z2 - e.z1) * u, e.nr, e.nz, n, k, m); const v = w[i] * x[i] * e.l * r; for (let q = 0; q < 4; q++) acc[q] += v * OUT[q]; }\n}\n/** Solve for one mode. vn: real normal-velocity amplitude per segment, times cos nθ. Returns complex surface pressure,\n *  radiated power (W, cycle average) and a function giving complex pressure at any point (r,z) in the plane θ = 0. */\nfunction radiate(surf, vn, n, f, air = AIR) {\n  const N = surf.length, k = 2 * Math.PI * f / air.c, A = new Float64Array(N * (N + 1) * 2), W = 2 * (N + 1), io = 2 * Math.PI * f * air.rho, acc = new Float64Array(4);\n  let rmax = 0; for (const e of surf) rmax = Math.max(rmax, e.r); const m = Math.ceil(12 + 1.3 * n + 1.1 * k * rmax);\n  for (let i = 0; i < N; i++) {\n    let br = 0, bi = 0; const p = surf[i];\n    for (let j = 0; j < N; j++) {\n      acc.fill(0); if (i === j) selfTerm(p, n, k, m, acc); else segment(surf[j], p.r, p.z, n, k, m, 0, 1, 0, acc);\n      A[i * W + 2 * j] = (i === j ? .5 : 0) - acc[2]; A[i * W + 2 * j + 1] = -acc[3];\n      br += acc[1] * io * vn[j]; bi -= acc[0] * io * vn[j];                // -∫ G (iωρ v)\n    }\n    A[i * W + 2 * N] = br; A[i * W + 2 * N + 1] = bi;\n  }\n  for (let c = 0; c < N; c++) {                                           // complex Gaussian elimination with pivoting\n    let p = c, best = 0; for (let r = c; r < N; r++) { const v = Math.hypot(A[r * W + 2 * c], A[r * W + 2 * c + 1]); if (v > best) { best = v; p = r; } }\n    if (p !== c) for (let j = 2 * c; j < W; j++) { const t = A[c * W + j]; A[c * W + j] = A[p * W + j]; A[p * W + j] = t; }\n    const pr = A[c * W + 2 * c], pi = A[c * W + 2 * c + 1], q = pr * pr + pi * pi;\n    for (let r = c + 1; r < N; r++) { const ar = A[r * W + 2 * c], ai = A[r * W + 2 * c + 1], fr = (ar * pr + ai * pi) / q, fi = (ai * pr - ar * pi) / q; if (!fr && !fi) continue; for (let j = 2 * c; j < W; j += 2) { const x = A[c * W + j], y = A[c * W + j + 1]; A[r * W + j] -= fr * x - fi * y; A[r * W + j + 1] -= fr * y + fi * x; } }\n  }\n  const P = new Float64Array(2 * N);\n  for (let r = N - 1; r >= 0; r--) { let x = A[r * W + 2 * N], y = A[r * W + 2 * N + 1]; for (let j = r + 1; j < N; j++) { const ar = A[r * W + 2 * j], ai = A[r * W + 2 * j + 1]; x -= ar * P[2 * j] - ai * P[2 * j + 1]; y -= ar * P[2 * j + 1] + ai * P[2 * j]; } const pr = A[r * W + 2 * r], pi = A[r * W + 2 * r + 1], q = pr * pr + pi * pi; P[2 * r] = (x * pr + y * pi) / q; P[2 * r + 1] = (y * pr - x * pi) / q; }\n  const ang = n ? Math.PI : 2 * Math.PI; let power = 0, reactive = 0; for (let j = 0; j < N; j++) { const s = surf[j].l * surf[j].r * ang * vn[j] / 2; power += P[2 * j] * s; reactive += P[2 * j + 1] * s; }\n  const at = (r, z) => { let x = 0, y = 0; for (let j = 0; j < N; j++) { acc.fill(0); segment(surf[j], r, z, n, k, m, 0, 1, 0, acc); x += acc[2] * P[2 * j] - acc[3] * P[2 * j + 1] + acc[1] * io * vn[j]; y += acc[2] * P[2 * j + 1] + acc[3] * P[2 * j] - acc[0] * io * vn[j]; } return [x, y]; };\n  return { P, power, reactive, at };\n}\n\nreturn { surface, radiate, AIR };\n})();\nconst m5 = (() => {\nconst { BellSolver, BRONZE } = m0;\nconst { mesh } = m1;\nconst { surface, radiate, AIR } = m4;\n// From a solved bell to what it sounds like: all its modes, how each one radiates, and how fast each dies away.\n\n\n\n\n/** Every mode up to fMax, harmonics nMin..nMax (0 breathing and twisting, 1 swinging, 2 and up the ringing ones), for a bell hanging free.\n *  Shapes are scaled to unit modal mass over the whole solid. The solver leaves out the factor from going round the axis (π, or 2π for n = 0), so it is put in here. */\nfunction bellModes(pts, D, mat = BRONZE, opt = {}) { const { ns = 40, nt = 2 } = opt; return modesOf(mesh(pts, D, ns, nt), mat, { ...opt, ns, nt, size: D }); }\nfunction modesOf(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {\n  const s = new BellSolver(ns, nt); s.assemble(g.R, g.Z, mat); const out = [];\n  for (let n = nMin; n <= nMax; n++) { let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }\n  return { grid: g, modes: out.sort((a, b) => a.f - b.f) };\n}\n/** The bell's skin as a closed chain of nodes: up the outside, down the inside, across the lip. `skip` thins it (must divide 2 ns). */\nfunction skin({ ns, nt }, skip = 1) { const m = 2 * nt + 1, n = 2 * ns + 1, id = []; for (let i = 0; i < n; i += skip) id.push(i * m); for (let i = n - 1; i >= 0; i -= skip) id.push(i * m + m - 1); id.push((m - 1) / 2, 0); return id; }\nfunction skinSurface(grid, skip = 1) { const id = skin(grid, skip), s = surface(id.map(i => [grid.R[i], grid.Z[i]])); let k = 0; for (let e = 0; e + 1 < id.length; e++) { const a = id[e], b = id[e + 1]; if (Math.hypot(grid.R[a] - grid.R[b], grid.Z[a] - grid.Z[b]) < 1e-12) continue; s[k].a = a; s[k++].b = b; } return s; }\n/** Radiation of one mode vibrating with unit modal amplitude (energy ω²/2). `rate` is the amplitude decay rate in 1/s caused by sound alone. */\nfunction radiateMode(surf, mode, air = AIR) {\n  const w = 2 * Math.PI * mode.f, x = mode.x, vn = surf.map(e => w * ((x[3 * e.a] + x[3 * e.b]) / 2 * e.nr + (x[3 * e.a + 2] + x[3 * e.b + 2]) / 2 * e.nz)), r = radiate(surf, vn, mode.n, mode.f, air);\n  return { ...r, vn, rate: r.power / (w * w) };\n}\nconst DB = 20 / Math.LN10;                                         // amplitude decay rate 1/s -> dB/s\n\nreturn { bellModes, skinSurface, radiateMode };\n})();\nconst m6 = (() => {\nconst { BellSolver, BRONZE } = m0;\nconst { mesh } = m1;\nconst { designNotes, partialsFine, PARTIALS, UPPER } = m3;\nconst { bellModes, skinSurface, radiateMode } = m5;\n// Runs in web workers. Everything is solved for a bell of mouth diameter 1 m; the page scales it to size.\n\n\n\n\nconst quick = new BellSolver(20, 1), MAIN = [...PARTIALS, ...UPPER], tick = () => new Promise(r => setTimeout(r)); let want = null, busy = false;\nfunction solveQuick(pts) { const g = mesh(pts, 1, 20, 1), out = []; quick.assemble(g.R, g.Z, BRONZE); for (let n = 2; n <= 8; n++) quick.modes(n, 4, { shiftHz: 60, steps: 20, vectors: false }).forEach((m, k) => out.push([n, k, m.f])); return out; }\nasync function run() {\n  if (busy) return; busy = true;\n  while (want) {\n    const job = want; want = null; let modes; const t0 = performance.now();\n    try { modes = solveQuick(job.pts); } catch (e) { postMessage({ type: 'fail', gen: job.gen, why: e.message }); continue; }\n    postMessage({ type: 'quick', gen: job.gen, sent: job.sent, modes, ms: performance.now() - t0 }); await tick(); if (want || !job.settle) continue;\n    const { grid, modes: all } = bellModes(job.pts, 1, BRONZE, { ns: 20, nt: 1, nMin: 0, nMax: 30, fMax: job.fMax }); await tick(); if (want) continue;\n    const fine = partialsFine(job.pts, 1, BRONZE, 7), fix = MAIN.map((p, i) => { const m = all.find(o => o.n === p.n && o.k === p.k); return [p.n, p.k, m ? fine[i] / m.f : 1]; });\n    postMessage({ type: 'full', gen: job.gen, grid, modes: all, fix, ms: performance.now() - t0 });\n  }\n  busy = false;\n}\nonmessage = ({ data: m }) => {\n  if (m.type === 'shape') { want = m; run(); }\n  if (m.type === 'rad') { const surf = skinSurface(m.grid, 2), r = radiateMode(surf, m.mode), g = r.at(5, 0); postMessage({ type: 'rad', gen: m.gen, id: m.id, rad: r.rate, gain: g }); }\n  if (m.type === 'design') { const r = designNotes(m.places, { onTry: n => postMessage({ type: 'try', job: m.job, n }) }); postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }); }\n};\n\nreturn {  };\n})();\n", SYNTH_SRC = "// AudioWorklet: the bell itself. One damped resonator per partial, pushed by the clapper's force. Striking a ringing bell adds to what is already there.\nclass Bell extends AudioWorkletProcessor {\n  constructor() { super(); this.p = new Map(); this.hits = []; this.level = 0; this.want = 0; this.meter = 0; this.port.onmessage = e => this.on(e.data); }\n  on(m) {\n    if (m.tune) { const seen = new Set(); for (const [id, f, rate, gr, gi, solo] of m.tune) { seen.add(id); const o = this.p.get(id); if (o) { o.F = f; o.D = rate; o.GR = gr; o.GI = gi; o.S = solo; } else this.p.set(id, { a: 0, b: 0, f, F: f, d: rate, D: rate, gr, GR: gr, gi, GI: gi, s: solo, S: solo }); } for (const [id, o] of this.p) if (!seen.has(id)) { o.S = 0; if (o.s < 1e-3) this.p.delete(id); } }\n    if (m.level !== undefined) { this.want = m.level; if (!this.level) this.level = m.level; }\n    if (m.force) { for (const [id, phi] of m.phi) { const o = this.p.get(id); if (o) o.phi = phi; } this.hits.push({ f: m.force, at: 0, phi: new Map(m.phi) }); }\n    if (m.damp) this.damp = m.damp;\n  }\n  process(_, [[out, right]]) {\n    const n = out.length, k = 1 - Math.exp(-n / (.012 * sampleRate)), w0 = 2 * Math.PI / sampleRate, l0 = this.level; this.level += (this.want - this.level) * k; const dl = (this.level - l0) / n; out.fill(0);\n    for (const [id, o] of this.p) {\n      const s0 = o.s; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; o.s += (o.S - o.s) * k;\n      const w = o.f * w0, e = Math.exp(-(o.d + (this.damp || 0)) / sampleRate), c = Math.cos(w) * e, s = Math.sin(w) * e, ds = (o.s - s0) / n; let { a, b } = o, g = s0; const kick = this.hits.filter(h => h.phi.has(id)).map(h => [h.f, h.at, h.phi.get(id) / (2 * Math.PI * o.f * sampleRate)]);\n      if (!kick.length && a * a + b * b < 1e-26) { o.a = o.b = 0; continue; }\n      for (let i = 0; i < n; i++) { const x = a * c + b * s; b = b * c - a * s; a = x; for (const [f, at, q] of kick) if (at + i < f.length) b += f[at + i] * q; g += ds; out[i] += g * (o.gr * b + o.gi * a); }\n      o.a = a; o.b = b;\n    }\n    for (const h of this.hits) h.at += n; this.hits = this.hits.filter(h => h.at < h.f.length);\n    for (let i = 0; i < n; i++) { const v = out[i] * (l0 + dl * i); out[i] = v > .7 ? .7 + .3 * Math.tanh((v - .7) / .3) : v < -.7 ? -.7 + .3 * Math.tanh((v + .7) / .3) : v; }\n    if (right) right.set(out); return true;\n  }\n}\nregisterProcessor('bell', Bell);\n";
+"use strict";
+const m0 = (() => {
+
+// Vibration modes of a body of revolution, from 3D linear elasticity.
+//
+// The displacement is expanded in Fourier harmonics round the axis:
+//   u = ( U(r,z) cos nθ ,  V(r,z) sin nθ ,  W(r,z) cos nθ )      (r, θ, z components)
+// so a 3D problem becomes one small 2D problem per n, on the bell's cross-section.
+// Elements are 9-node biquadratic quads on a structured grid: ns along the profile, nt through the wall.
+// Node id = i*(2nt+1)+j, with i = 0..2ns along the profile and j = 0..2nt from inner to outer (or reverse).
+// Units are SI. Eigenvectors are normalised to ∫ρ|u|² r dr dz = 1 (no θ factor).
+
+const g = Math.sqrt(0.6), GP = [-g, 0, g], GW = [5 / 9, 8 / 9, 5 / 9];
+const L = [x => x * (x - 1) / 2, x => 1 - x * x, x => x * (x + 1) / 2];
+const D = [x => x - 0.5, x => -2 * x, x => x + 0.5];
+const SHAPE = [];
+for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) {
+  const N = new Float64Array(9), A = new Float64Array(9), B = new Float64Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    N[3 * i + j] = L[i](GP[p]) * L[j](GP[q]); A[3 * i + j] = D[i](GP[p]) * L[j](GP[q]); B[3 * i + j] = L[i](GP[p]) * D[j](GP[q]);
+  }
+  SHAPE.push({ N, A, B, w: GW[p] * GW[q] });
+}
+
+const BRONZE = { E: 103e9, nu: 0.34, rho: 8700, name: 'bell bronze' };
+
+function connectivity(ns, nt) {
+  const m = 2 * nt + 1, out = new Int32Array(ns * nt * 9); let k = 0;
+  for (let e = 0; e < ns; e++) for (let t = 0; t < nt; t++)
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out[k++] = (2 * e + i) * m + 2 * t + j;
+  return out;
+}
+
+/** Element matrices K0, K1, K2 (K = K0 + n K1 + n² K2) and scalar mass, for 9 node positions.
+ *  Returns the element's orientation (+1 or -1), or 0 if it is folded or reaches past the axis. */
+function element(R, Z, mat, k0, k1, k2, ms) {
+  k0.fill(0); k1.fill(0); k2.fill(0); ms.fill(0);
+  const { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu);
+  const a = new Float64Array(9), b = new Float64Array(9), c = new Float64Array(9); let side = 0;
+  for (const s of SHAPE) {
+    let r = 0, ra = 0, rb = 0, za = 0, zb = 0;
+    for (let i = 0; i < 9; i++) { r += s.N[i] * R[i]; ra += s.A[i] * R[i]; rb += s.B[i] * R[i]; za += s.A[i] * Z[i]; zb += s.B[i] * Z[i]; }
+    const J = ra * zb - rb * za, w = Math.abs(J) * r * s.w, sg = Math.sign(J);
+    if (!(r > 0) || !sg || (side && sg !== side)) return 0;
+    side = sg;
+    for (let i = 0; i < 9; i++) { a[i] = (s.A[i] * zb - s.B[i] * za) / J; b[i] = (s.B[i] * ra - s.A[i] * rb) / J; c[i] = s.N[i] / r; }
+    for (let i = 0; i < 9; i++) {
+      const ai = a[i], bi = b[i], ci = c[i], u = 81 * i;               // row block offset: 3i*27
+      for (let j = 0; j < 9; j++) {
+        const aj = a[j], bj = b[j], cj = c[j], v = u + 3 * j, cc = w * ci * cj, bb = w * bi * bj;
+        ms[9 * i + j] += rho * w * s.N[i] * s.N[j];
+        k0[v] += w * (d1 * (ai * aj + ci * cj) + d2 * (ai * cj + ci * aj)) + G * bb;  k2[v] += G * cc;               // UU
+        k1[v + 1] += w * (d1 * ci * cj + d2 * ai * cj - G * ci * (aj - cj));                                         // UV
+        k0[v + 2] += w * (d2 * (ai + ci) * bj + G * bi * aj);                                                        // UW
+        k1[v + 27] += w * (d1 * ci * cj + d2 * ci * aj - G * (ai - ci) * cj);                                        // VU
+        k0[v + 28] += G * (w * (ai - ci) * (aj - cj) + bb);  k2[v + 28] += d1 * cc;                                  // VV
+        k1[v + 29] += w * (d2 * ci * bj - G * bi * cj);                                                              // VW
+        k0[v + 54] += w * (d2 * bi * (aj + cj) + G * ai * bj);                                                       // WU
+        k1[v + 55] += w * (d2 * bi * cj - G * ci * bj);                                                              // WV
+        k0[v + 56] += d1 * bb + w * G * ai * aj;  k2[v + 56] += G * cc;                                              // WW
+      }
+    }
+  }
+  return side;
+}
+
+/** Reusable workspace for one grid size. */
+class BellSolver {
+  constructor(ns, nt) {
+    this.ns = ns; this.nt = nt; this.conn = connectivity(ns, nt);
+    this.nodes = (2 * ns + 1) * (2 * nt + 1); this.N = 3 * this.nodes; this.bw = 3 * (3 * (2 * nt + 1));
+    const s = this.N * this.bw;
+    this.K0 = new Float64Array(s); this.K1 = new Float64Array(s); this.K2 = new Float64Array(s); this.M = new Float64Array(s);
+    this.K = new Float64Array(s); this.A = new Float64Array(s);
+    this.k0 = new Float64Array(729); this.k1 = new Float64Array(729); this.k2 = new Float64Array(729); this.ms = new Float64Array(81);
+  }
+
+  /** Assemble for node positions R, Z (metres). `clamp` lists node ids held fixed. Nodes on the axis are made regular. */
+  assemble(R, Z, mat, clamp = []) {
+    const { conn, bw, K0, K1, K2, M, k0, k1, k2, ms } = this, rr = new Float64Array(9), zz = new Float64Array(9);
+    K0.fill(0); K1.fill(0); K2.fill(0); M.fill(0); let side = 0;
+    for (let e = 0; e < conn.length; e += 9) {
+      for (let i = 0; i < 9; i++) { rr[i] = R[conn[e + i]]; zz[i] = Z[conn[e + i]]; }
+      const o = element(rr, zz, mat, k0, k1, k2, ms);
+      if (!o || (side && o !== side)) throw new Error('shape cannot be solved (wall folds over itself)');
+      side = o;
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+        const I = 3 * conn[e + i], J = 3 * conn[e + j];
+        if (J > I) continue;
+        for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) {
+          if (J + q > I + p) continue;
+          const at = (I + p) * bw + I + p - J - q, el = (3 * i + p) * 27 + 3 * j + q;
+          K0[at] += k0[el]; K1[at] += k1[el]; K2[at] += k2[el];
+          if (p === q) M[at] += ms[9 * i + j];
+        }
+      }
+    }
+    let rmax = 0; for (const r of R) if (r > rmax) rmax = r;
+    this.axis = []; for (let i = 0; i < R.length; i++) if (R[i] < 1e-9 * rmax) this.axis.push(i);
+    this.clamp = clamp;
+    let s = 0; for (let i = 0; i < this.N; i++) s += K0[i * bw]; this.penalty = 1e5 * s / this.N;
+  }
+
+  /** Lowest `count` elastic modes for harmonic n, ascending. Rigid-body motions are dropped. */
+  modes(n, count = 3, { shiftHz = 60, steps = 2 * count + 14, vectors = true, minHz = 0.02 * shiftHz } = {}) {
+    const { N, bw, K, A, K0, K1, K2, M, penalty: P } = this;
+    for (let i = 0; i < K.length; i++) K[i] = K0[i] + n * K1[i] + n * n * K2[i];
+    for (const c of this.clamp) for (let q = 0; q < 3; q++) K[(3 * c + q) * bw] += P;
+    for (const c of this.axis) {                                        // finite strain at r = 0
+      if (n === 1) { K[3 * c * bw] += P; K[(3 * c + 1) * bw] += P; K[(3 * c + 1) * bw + 1] += P; K[(3 * c + 2) * bw] += P; }
+      else { K[3 * c * bw] += P; K[(3 * c + 1) * bw] += P; if (n) K[(3 * c + 2) * bw] += P; }
+    }
+    const shift = (2 * Math.PI * shiftHz) ** 2;
+    for (let i = 0; i < A.length; i++) A[i] = K[i] + shift * M[i];
+    cholesky(A, N, bw);
+    const mul = (x, y) => {
+      y.fill(0);
+      for (let i = 0; i < N; i++) {
+        const o = i * bw, xi = x[i], top = Math.min(bw - 1, i); let v = M[o] * xi;
+        for (let k = 3; k <= top; k += 3) { const m = M[o + k]; v += m * x[i - k]; y[i - k] += m * xi; }   // mass couples like components only
+        y[i] += v;
+      }
+      return y;
+    };
+    const dot = (a, b) => { let v = 0; for (let i = 0; i < N; i++) v += a[i] * b[i]; return v; };
+    // Shift-invert Lanczos with full reorthogonalisation in the mass inner product.
+    const Q = [], MQ = [], al = [], be = [], m = Math.min(steps, N);
+    let q = new Float64Array(N), mq = new Float64Array(N), seed = 7;
+    for (let i = 0; i < N; i++) { seed = seed * 16807 % 2147483647; q[i] = seed / 2147483647 - 0.5; }
+    q = bandSolve(A, N, bw, mul(q, mq)).slice(); mq = mul(q, new Float64Array(N));
+    let nr = Math.sqrt(dot(q, mq));
+    for (let j = 0; j < m; j++) {
+      for (let i = 0; i < N; i++) { q[i] /= nr; mq[i] /= nr; }
+      Q.push(q); MQ.push(mq);
+      const w = bandSolve(A, N, bw, mq.slice());
+      al.push(dot(w, mq));
+      for (let pass = 0; pass < 2; pass++) for (let k = 0; k <= j; k++) { const h = dot(w, MQ[k]), qk = Q[k]; for (let i = 0; i < N; i++) w[i] -= h * qk[i]; }
+      mq = mul(w, new Float64Array(N)); nr = Math.sqrt(Math.max(0, dot(w, mq))); be.push(nr); q = w;
+      if (nr < 1e-13 * al[0]) break;
+    }
+    const k = Q.length, { d, V } = tridiagonal(al, be, k), order = [...d.keys()].sort((i, j) => d[j] - d[i]), out = [];
+    for (const e of order) {
+      const lambda = 1 / d[e] - shift, f = Math.sqrt(Math.max(0, lambda)) / (2 * Math.PI);
+      if (f < minHz) continue;
+      const mode = { n, f, lambda, residual: Math.abs(be[k - 1] * V[(k - 1) * k + e] / d[e]) };
+      if (vectors) { const x = mode.x = new Float64Array(N); for (let j = 0; j < k; j++) { const c = V[j * k + e], qj = Q[j]; for (let i = 0; i < N; i++) x[i] += c * qj[i]; } }
+      out.push(mode);
+      if (out.length === count) break;
+    }
+    return out;
+  }
+}
+
+function cholesky(A, N, bw) {
+  for (let i = 0; i < N; i++) {
+    const oi = i * bw + i, lo = Math.max(0, i - bw + 1);
+    for (let j = lo; j <= i; j++) {
+      const oj = j * bw + j; let v = A[oi - j];
+      for (let k = Math.max(lo, j - bw + 1); k < j; k++) v -= A[oi - k] * A[oj - k];
+      if (i === j) { if (!(v > 0)) throw new Error('shape cannot be solved (degenerate mesh)'); A[oi - j] = Math.sqrt(v); } else A[oi - j] = v / A[oj - j];
+    }
+  }
+}
+function bandSolve(A, N, bw, y) {
+  for (let i = 0; i < N; i++) { const o = i * bw + i; let v = y[i]; for (let k = Math.max(0, i - bw + 1); k < i; k++) v -= A[o - k] * y[k]; y[i] = v / A[o - i]; }
+  for (let i = N - 1; i >= 0; i--) { const o = i * bw + i, v = y[i] /= A[o - i]; for (let k = Math.max(0, i - bw + 1); k < i; k++) y[k] -= A[o - k] * v; }
+  return y;
+}
+/** Eigenpairs of a symmetric tridiagonal matrix (implicit QL). V is k×k, columns are eigenvectors. */
+function tridiagonal(al, be, k) {
+  const d = Float64Array.from(al), e = new Float64Array(k), V = new Float64Array(k * k);
+  for (let i = 0; i < k; i++) { V[i * k + i] = 1; if (i < k - 1) e[i] = be[i]; }
+  for (let l = 0; l < k; l++) for (let iter = 0; iter < 60; iter++) {
+    let m = l; for (; m < k - 1; m++) if (Math.abs(e[m]) <= 1e-16 * (Math.abs(d[m]) + Math.abs(d[m + 1]))) break;
+    if (m === l) break;
+    let gg = (d[l + 1] - d[l]) / (2 * e[l]), r = Math.hypot(gg, 1); gg = d[m] - d[l] + e[l] / (gg + (gg >= 0 ? r : -r));
+    let s = 1, c = 1, p = 0, i = m - 1;
+    for (; i >= l; i--) {
+      let f = s * e[i]; const b = c * e[i]; r = Math.hypot(f, gg); e[i + 1] = r;
+      if (r === 0) { d[i + 1] -= p; e[m] = 0; break; }
+      s = f / r; c = gg / r; gg = d[i + 1] - p; r = (d[i] - gg) * s + 2 * c * b; p = s * r; d[i + 1] = gg + p; gg = c * r - b;
+      for (let j = 0; j < k; j++) { f = V[j * k + i + 1]; V[j * k + i + 1] = s * V[j * k + i] + c * f; V[j * k + i] = c * V[j * k + i] - s * f; }
+    }
+    if (r === 0 && i >= l) continue;
+    d[l] -= p; e[l] = gg; e[m] = 0;
+  }
+  return { d, V };
+}
+
+/** Grid from two matched polylines of 2ns+1 points [r,z] each. */
+function gridFromSurfaces(inner, outer, nt) {
+  const n = inner.length, m = 2 * nt + 1, R = new Float64Array(n * m), Z = new Float64Array(n * m);
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const t = j / (m - 1); R[i * m + j] = inner[i][0] * (1 - t) + outer[i][0] * t; Z[i * m + j] = inner[i][1] * (1 - t) + outer[i][1] * t; }
+  return { R, Z, ns: (n - 1) / 2, nt };
+}
+/** Split every element in two along the profile, keeping the same (quadratic) geometry. */
+function refine({ R, Z, ns, nt }) {
+  const m = 2 * nt + 1, n = 4 * ns + 1, R2 = new Float64Array(n * m), Z2 = new Float64Array(n * m);
+  for (let i = 0; i < n; i++) { const e = Math.min(ns - 1, i >> 2), x = (i - 4 * e) / 2 - 1; for (let j = 0; j < m; j++) for (let a = 0; a < 3; a++) { const w = L[a](x), s = (2 * e + a) * m + j; R2[i * m + j] += w * R[s]; Z2[i * m + j] += w * Z[s]; } }
+  return { R: R2, Z: Z2, ns: 2 * ns, nt };
+}
+function solveModes(grid, mat, n, count, opts) { const s = new BellSolver(grid.ns, grid.nt); s.assemble(grid.R, grid.Z, mat, opts?.clamp); return s.modes(n, count, opts); }
+
+return { BellSolver, BRONZE };
+})();
+const m1 = (() => {
+
+// How each eigenvalue responds to moving any mesh node (Hellmann-Feynman): dλ/dp = xᵀ(∂K/∂p − λ ∂M/∂p)x, with xᵀMx = 1.
+// The element energy xᵀKx − λxᵀMx is evaluated straight from strains, then differentiated analytically
+// with respect to the nine node positions.
+const g = Math.sqrt(0.6), GP = [-g, 0, g], GW = [5 / 9, 8 / 9, 5 / 9];
+const L = [x => x * (x - 1) / 2, x => 1 - x * x, x => x * (x + 1) / 2], D = [x => x - .5, x => -2 * x, x => x + .5];
+const S = [];
+for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) { const N = [], A = [], B = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { N.push(L[i](GP[p]) * L[j](GP[q])); A.push(D[i](GP[p]) * L[j](GP[q])); B.push(L[i](GP[p]) * D[j](GP[q])); } S.push({ N, A, B, w: GW[p] * GW[q] }); }
+
+/** Returns { dR, dZ }: derivative of ln f with respect to each node's r and z (1/m). */
+function shapeGradient(R, Z, conn, mat, mode) {
+  const { n, lambda, x } = mode, { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu);
+  const dR = new Float64Array(R.length), dZ = new Float64Array(R.length);
+  for (let e = 0; e < conn.length; e += 9) for (const s of S) {
+    // geometry and field derivatives in the parent element (a, b)
+    let r = 0, ra = 0, rb = 0, za = 0, zb = 0, U = 0, V = 0, W = 0, Ua = 0, Ub = 0, Va = 0, Vb = 0, Wa = 0, Wb = 0;
+    for (let i = 0; i < 9; i++) {
+      const k = conn[e + i], N = s.N[i], A = s.A[i], B = s.B[i], u = x[3 * k], v = x[3 * k + 1], w = x[3 * k + 2];
+      r += N * R[k]; ra += A * R[k]; rb += B * R[k]; za += A * Z[k]; zb += B * Z[k];
+      U += N * u; V += N * v; W += N * w; Ua += A * u; Ub += B * u; Va += A * v; Vb += B * v; Wa += A * w; Wb += B * w;
+    }
+    const J = ra * zb - rb * za, sg = Math.sign(J), dr = (a, b) => (a * zb - b * za) / J, dz = (a, b) => (b * ra - a * rb) / J;
+    const Ur = dr(Ua, Ub), Uz = dz(Ua, Ub), Vr = dr(Va, Vb), Vz = dz(Va, Vb), Wr = dr(Wa, Wb), Wz = dz(Wa, Wb);
+    const e1 = Ur, e2 = (U + n * V) / r, e3 = Wz, g1 = Uz + Wr, g2 = Vr - (V + n * U) / r, g3 = Vz - n * W / r;
+    const s1 = d1 * e1 + d2 * (e2 + e3), s2 = d1 * e2 + d2 * (e1 + e3), s3 = d1 * e3 + d2 * (e1 + e2), t1 = G * g1, t2 = G * g2, t3 = G * g3;
+    const dens = s1 * e1 + s2 * e2 + s3 * e3 + t1 * g1 + t2 * g2 + t3 * g3 - lambda * rho * (U * U + V * V + W * W), w0 = s.w * Math.abs(J) * r;
+    // d(energy)/dr at fixed parent derivatives: weight r, hoop and shear terms
+    const byR = s.w * Math.abs(J) * dens + w0 * 2 * (-s2 * e2 + t2 * (V + n * U) / r + t3 * n * W / r) / r;
+    // Moving node k by (δr, δz) changes gradients by: δ(∂f/∂x) = −Σ ∂f/∂y · ∂(δy)/∂x, and |J| by the divergence.
+    const Prr = 2 * w0 * (s1 * Ur + t2 * Vr + t1 * Wr), Przr = 2 * w0 * (t1 * Ur + t3 * Vr + s3 * Wr);   // coefficients of ∂δr/∂r, ∂δr/∂z
+    const Pzr = 2 * w0 * (s1 * Uz + t2 * Vz + t1 * Wz), Pzz = 2 * w0 * (t1 * Uz + t3 * Vz + s3 * Wz);    // of ∂δz/∂r, ∂δz/∂z
+    for (let i = 0; i < 9; i++) {
+      const k = conn[e + i], Nr = (s.A[i] * zb - s.B[i] * za) / J, Nz = (s.B[i] * ra - s.A[i] * rb) / J;
+      dR[k] += w0 * dens * Nr - Prr * Nr - Przr * Nz + byR * s.N[i];
+      dZ[k] += w0 * dens * Nz - Pzr * Nr - Pzz * Nz;
+    }
+  }
+  const c = 1 / (2 * lambda); for (let i = 0; i < dR.length; i++) { dR[i] *= c; dZ[i] *= c; }           // d ln f = dλ / 2λ
+  return { dR, dZ };
+}
+
+return { shapeGradient };
+})();
+const m2 = (() => {
+
+// A bell profile: control points [r, z, h] (mid-wall radius, height, wall thickness) from lip to crown centre,
+// joined by a Catmull-Rom spline. Lengths are in units of the mouth diameter; D gives metres.
+const NS = 20, NT = 1;
+
+function sample(pts, t) {                                         // t in 0..1 -> [r, z, h]
+  const n = pts.length - 1, x = Math.min(t * n, n - 1e-9), i = Math.floor(x), u = x - i;
+  const a = pts[i ? i - 1 : 0], b = pts[i], c = pts[i + 1], d = i + 2 <= n ? pts[i + 2] : [-b[0], b[1], b[2]], o = [0, 0, 0];   // past the axis: mirror image, so the crown is smooth
+  for (let k = 0; k < 3; k++) o[k] = .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u);
+  return o;
+}
+/** Structured FEM grid. Wall nodes sit on the local normal; j runs from outside to inside. */
+function mesh(pts, D = 1, ns = NS, nt = NT, warp = t => t) {
+  const m = 2 * nt + 1, n = 2 * ns + 1, R = new Float64Array(n * m), Z = new Float64Array(n * m);
+  for (let i = 0; i < n; i++) {
+    const t = warp(i / (n - 1)), [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4));
+    let tr = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tr, tz) || 1; tr /= l; tz /= l;
+    const end = i === n - 1; if (end) { tr = -1; tz = 0; }                // exact, by symmetry
+    for (let j = 0; j < m; j++) { const o = h * (.5 - j / (m - 1)); R[i * m + j] = end ? 0 : D * (r + tz * o); Z[i * m + j] = D * (z - tr * o); }
+  }
+  return { R, Z, ns, nt };
+}
+/** How far the wall is from folding over itself: the smallest ratio of a face's length to the mid-wall's, over short steps.
+ *  1 on a straight wall, 1 - h/(2 x bend radius) at a bend, 0 at a cusp, negative when folded. */
+function foldMargin(pts, steps = 320) {
+  let lo = Infinity, prev = null;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12;
+    const end = i === steps, tr = end ? -1 : (b[0] - a[0]) / l, tz = end ? 0 : (b[1] - a[1]) / l, o = h / 2, p = [r, z, r + tz * o, z - tr * o, r - tz * o, z + tr * o];
+    if (prev) { const dr = p[0] - prev[0], dz = p[1] - prev[1], q = dr * dr + dz * dz || 1e-18; lo = Math.min(lo, ((p[2] - prev[2]) * dr + (p[3] - prev[3]) * dz) / q, ((p[4] - prev[4]) * dr + (p[5] - prev[5]) * dz) / q); }
+    prev = p;
+  }
+  return lo;
+}
+/** Real outside measurements in metres: mouth diameter, height, thinnest and thickest wall. */
+function sizeOf(pts, D = 1) {
+  const g = mesh(pts, D, 60, 1); let w = 0, lo = Infinity, hi = -Infinity, a = Infinity, b = 0; for (let i = 0; i < g.R.length; i++) { w = Math.max(w, g.R[i]); lo = Math.min(lo, g.Z[i]); hi = Math.max(hi, g.Z[i]); }
+  for (let i = 0; i <= 200; i++) { const h = sample(pts, i / 200)[2] * D; a = Math.min(a, h); b = Math.max(b, h); } return { mouth: 2 * w, height: hi - lo, thin: a, thick: b };
+}
+function massOf({ R, Z, ns, nt }, rho) {                          // kg, trapezoid on the fine quads
+  const m = 2 * nt + 1; let v = 0;
+  for (let i = 0; i < 2 * ns; i++) for (let j = 0; j < 2 * nt; j++) { const k = i * m + j, q = [k, k + m, k + m + 1, k + 1]; let A = 0, rc = 0; for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4], w = R[a] * Z[b] - R[b] * Z[a]; A += w / 2; rc += (R[a] + R[b]) * w / 6; } v += Math.abs(2 * Math.PI * rc); void A; }
+  return v * rho;
+}
+
+return { mesh, foldMargin, NS, NT, massOf, sizeOf, sample };
+})();
+const m3 = (() => {
+const { BellSolver, BRONZE } = m0;
+const { shapeGradient } = m1;
+const { mesh, foldMargin, NS, NT } = m2;
+// Inverse design: find a castable profile whose five principal partials hit a target.
+// Partials are labelled by (n, order within n). Inside one harmonic, modes of a bell repel rather than cross
+// as the shape changes, so "second mode of n = 2" is a continuous label even when the mode's character changes.
+
+
+
+
+const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
+
+const PARTIALS = [{ name: 'hum', n: 2, k: 0 }, { name: 'prime', n: 2, k: 1 }, { name: 'tierce', n: 3, k: 0 }, { name: 'quint', n: 3, k: 1 }, { name: 'nominal', n: 4, k: 0 }];
+/** Twelfth and upper octave. With the nominal they set the strike note, so chord bells steer them too, gently: harmonics 3 and 4 of half the nominal. */
+const UPPER = [{ name: 'twelfth', n: 5, k: 0 }, { name: 'upper octave', n: 6, k: 0 }];
+const ALL = [...PARTIALS, ...UPPER], HARMONIES = [2, 3, 4, 5, 6], MANY = n => n < 4 ? 2 : 1;
+const withUpper = t => t[4] === null ? t : [...t.slice(0, 5), t[4] + 7.01955, t[4] + 12];
+const BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];
+const LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wall in mouth diameters: 16 mm to 105 mm at 1 m. fold: see foldMargin
+const worstOf = c => Math.max(...c.slice(0, 5).map(Math.abs));               // the upper two are wishes, not promises
+const SOFT = .1;                                                          // .03 leaves a major bell's strike note a semitone flat, .3 is slow and bends shapes further
+const SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h
+
+const solver = new BellSolver(NS, NT);
+let fine = null;
+/** Partials on the converged mesh. Slower; use for anything reported to a person. */
+function partialsFine(pts, D = 1, mat = BRONZE, count = 5) {
+  fine ??= new BellSolver(...FINE); const g = mesh(pts, D, ...FINE); fine.assemble(g.R, g.Z, mat);
+  const m = HARMONIES.slice(0, count - 2).map(n => fine.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors: false })); return ALL.slice(0, count).map(p => m[p.n - 2][p.k].f);
+}
+// Targets are semitones on any common scale; null leaves a partial free. Errors are measured from a reference partial: the prime, or the first one set.
+const refOf = target => target[1] !== null ? 1 : target.findIndex(t => t !== null);
+const centsOff = (f, target, k = refOf(target)) => f.map((x, i) => target[i] === null ? null : 1200 * Math.log2(x / f[k]) - 100 * (target[i] - target[k]));
+const apply = (q, base = BASE) => base.map((p, i) => [i === base.length - 1 ? 0 : p[0] + SCALE[0] * q[3 * i], p[1] + SCALE[1] * q[3 * i + 1], p[2] * Math.exp(SCALE[2] * q[3 * i + 2])]);
+
+/** Frequencies (Hz) of the five partials for a profile with mouth diameter D metres. */
+function partials(pts, D = 1, mat = BRONZE, vectors = false, count = 5) {
+  const g = mesh(pts, D); solver.assemble(g.R, g.Z, mat);
+  const m = HARMONIES.slice(0, count - 2).map(n => solver.modes(n, MANY(n), { shiftHz: 60 / D, steps: 18, vectors }));
+  return { grid: g, modes: ALL.slice(0, count).map(p => m[p.n - 2][p.k]) };
+}
+
+function evaluate(q, target, mu, base, mat, jac) {
+  const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;
+  let s; try { s = partials(pts, 1, mat, jac, target.length); } catch { return null; }
+  if (s.modes.some(m => !m)) return null;
+  const f = s.modes.map(m => m.f), rows = [], r = [], ref = refOf(target), cents = centsOff(f, target);
+  let G = null, dM = null;
+  if (jac) {
+    G = s.modes.map(m => shapeGradient(s.grid.R, s.grid.Z, solver.conn, mat, m));
+    dM = q.map((_, k) => { const d = q.slice(); d[k] += 1e-5; const h = mesh(apply(d, base)); return [h.R.map((v, i) => (v - g0.R[i]) / 1e-5), h.Z.map((v, i) => (v - g0.Z[i]) / 1e-5)]; });
+  }
+  const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));
+  const C = 1200 / Math.LN2;
+  for (let i = 0; i < target.length; i++) if (i !== ref && target[i] !== null) { const w = i < 5 ? 1 : SOFT; r.push(w * cents[i]); if (jac) rows.push(lnf[i].map((v, k) => w * C * (v - lnf[ref][k]))); }
+  const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };
+  for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start
+  for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth
+  for (let i = 0; i < base.length; i++) { const h = pts[i][2], k = 3 * i + 2, lo = Math.log(LIMITS.hMin * 1.03 / h), hi = Math.log(h / (LIMITS.hMax * .97)), w = 400; push(w * Math.max(0, lo), [[k, lo > 0 ? -w * SCALE[2] : 0]]); push(w * Math.max(0, hi), [[k, hi > 0 ? w * SCALE[2] : 0]]); }
+  let cost = 0; for (const v of r) cost += v * v;
+  return { r, rows, cost, cents, f, pts };
+}
+function solveLinear(A, b) {                                         // Cholesky, A symmetric positive definite, destroyed
+  const n = b.length, x = Float64Array.from(b);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let v = A[i][j]; for (let k = 0; k < j; k++) v -= A[i][k] * A[j][k]; A[i][j] = i === j ? Math.sqrt(Math.max(v, 1e-12)) : v / A[j][j]; }
+  for (let i = 0; i < n; i++) { let v = x[i]; for (let k = 0; k < i; k++) v -= A[i][k] * x[k]; x[i] = v / A[i][i]; }
+  for (let i = n - 1; i >= 0; i--) { let v = x[i]; for (let k = i + 1; k < n; k++) v -= A[k][i] * x[k]; x[i] = v / A[i][i]; }
+  return x;
+}
+/** target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
+function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25 } = {}) {
+  const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
+  let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;
+  const MU = 1.5;                                                          // keeps pulling towards smooth and familiar once on target
+  let last = Infinity;
+  for (; it < maxIter; it++) {
+    const w = worstOf(c.cents); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
+    last = mu <= MU ? c.cost : Infinity;
+    const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
+    c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });
+    let ok = false;
+    for (let t = 0; t < 7 && !ok; t++) {
+      const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
+      const c2 = evaluate(q2, target, mu, base, mat, false);
+      if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
+    }
+    if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
+    mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true);
+  }
+  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
+}
+/** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
+function descendFine(target, opt = {}) {
+  const tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
+  for (let round = 0; round < 5; round++) {
+    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
+    const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents);
+    if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };
+    if (worst <= 2 * tol) break;
+    aim = target.map((t, i) => t === null ? null : t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
+  }
+  return best;
+}
+/** Several starts; keeps the first that converges, else the closest. Errors are from the fine mesh. */
+function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}) {
+  let s = seed * 7919 + 13, best = null; const good = 2 * (opt.tol ?? .5), rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  const list = [null, ...seeds]; while (list.length < starts) list.push(Array.from({ length: 33 }, () => rnd()));
+  for (const [i, q0] of list.entries()) { const r = descendFine(target, { ...opt, q0 }); if (r && (!best || r.worst < best.worst)) best = { ...r, start: i }; if (best && best.worst <= good) break; }
+  return best;
+}
+/** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
+ *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
+function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
+  let best = null, tries = 0;
+  const attempt = (pl, target, q0) => {
+    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
+    const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
+    if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
+  };
+  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };
+  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
+  let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
+  return best && { ...best, tries };
+}
+
+return { LIMITS, PARTIALS };
+})();
+const m4 = (() => {
+
+// From note names to partial targets.
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const A4 = 440;
+const midiToHz = m => A4 * 2 ** ((m - 69) / 12), hzToMidi = f => 69 + 12 * Math.log2(f / A4);
+function parseNote(s) {                                             // "F#4", "Bb", "C" -> { pc, midi|null }
+  const m = /^([A-Ga-g])([#b♯♭]*)(-?\d)?$/.exec(s.trim()); if (!m) throw new Error(`"${s}" is not a note name`);
+  let v = PC[m[1].toUpperCase()]; for (const c of m[2]) v += '#♯'.includes(c) ? 1 : -1;
+  return { pc: ((v % 12) + 12) % 12, midi: m[3] === undefined ? null : v + 12 * (+m[3] + 1) };
+}
+const noteName = m => { const r = Math.round(m); return ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'][((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
+/** "C4 E G" -> MIDI numbers exactly as typed. A note without an octave is the next one above the note before it (the first is in octave 4). */
+function parseChord(text) {
+  const notes = text.trim().split(/[\s,]+/).filter(Boolean).map(parseNote), out = []; if (!notes.length || notes.length > 5) throw new Error('give one to five notes, such as "C4 E G"');
+  for (const n of notes) { let m = n.midi; if (m === null) { m = 60 + n.pc; if (out.length) { const last = out.at(-1); m = last + ((n.pc - last) % 12 + 12) % 12 || last; if (m === last) m += 12; } } if (out.includes(m)) throw new Error(`${noteName(m)} is there twice`); out.push(m); }
+  return out;
+}
+const NATURAL = [-12, 0, 3, 7, 12];                                        // hum, prime, tierce, quint, nominal of an ordinary bell
+/** Every way of giving the notes to partials, most bell-like first. Partials nobody asked for are aimed at an octave of an
+ *  asked note when one is close to where a bell would naturally put them (`fill`), and otherwise left free (null).
+ *  Targets are MIDI numbers in the order hum, prime, tierce, quint, nominal. */
+function placements(notes) {
+  const out = [], slot = Array(5).fill(null);
+  const go = k => {
+    if (k < notes.length) { for (let p = 0; p < 5; p++) if (slot[p] === null) { slot[p] = notes[k]; go(k + 1); slot[p] = null; } return; }
+    if ((slot[0] !== null && slot[1] !== null && slot[0] >= slot[1]) || (slot[2] !== null && slot[3] !== null && slot[2] >= slot[3])) return;   // order within one harmonic is fixed
+    const used = [0, 1, 2, 3, 4].filter(p => slot[p] !== null), off = used.reduce((s, p) => s + slot[p] - NATURAL[p], 0) / used.length;
+    const strain = Math.sqrt(used.reduce((s, p) => s + (slot[p] - NATURAL[p] - off) ** 2, 0) / used.length) + (slot[1] === null ? .5 : 0);
+    const fill = slot.map((m, p) => { if (m !== null) return m; const want = NATURAL[p] + off; let best = null; for (const n of notes) { const c = n + 12 * Math.round((want - n) / 12); if (Math.abs(c - want) <= 1.5 && (best === null || Math.abs(c - want) < Math.abs(best - want))) best = c; } return best; });
+    out.push({ asked: slot.slice(), fill, strain });
+  };
+  go(0); return out.sort((a, b) => a.strain - b.strain);
+}
+
+return { parseChord, placements, midiToHz, hzToMidi, noteName };
+})();
+const m5 = (() => {
+const { sample } = m2;
+// A clapper meeting a bell: Hertz contact between the clapper ball and the wall, while the bell answers with its own modes.
+
+const IRON = { E: 1.23e11, nu: .27, rho: 7200 };                   // cast iron
+/** Where the clapper lands: the thickest place in the lowest quarter (the sound bow), as t along the profile. */
+function soundBow(pts) { let b = 0, best = 0; for (let i = 0; i <= 50; i++) { const t = i / 200, h = sample(pts, t)[2]; if (h > best + 1e-9) { best = h; b = t; } } return b; }
+/** Outward normal displacement of each mode at the inside of the wall at t, per unit modal amplitude. */
+function strikeShape(grid, modes, t) {
+  const m = 2 * grid.nt + 1, x = t * 2 * grid.ns, i = Math.min(2 * grid.ns - 1, Math.floor(x)), u = x - i, a = i * m + m - 1, b = a + m, dr = grid.R[b] - grid.R[a], dz = grid.Z[b] - grid.Z[a], l = Math.hypot(dr, dz), nr = dz / l, nz = -dr / l;
+  return { phi: Float64Array.from(modes, o => { const v = q => (1 - u) * o.x[3 * a + q] + u * o.x[3 * b + q]; return v(0) * nr + v(2) * nz; }), r: grid.R[a] + u * dr, z: grid.Z[a] + u * dz, nr, nz };
+}
+/** 1 / effective mass of the whole bell moving rigidly, felt at the strike point. */
+function rigidCompliance({ R, Z, ns, nt }, rho, p) {
+  const m = 2 * nt + 1; let M = 0, S = 0, I = 0;
+  for (let i = 0; i < 2 * ns; i++) for (let j = 0; j < 2 * nt; j++) { const k = i * m + j, q = [k, k + m, k + m + 1, k + 1]; let A = 0, r = 0, z = 0; for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4]; A += (R[a] * Z[b] - R[b] * Z[a]) / 2; r += R[a] / 4; z += Z[a] / 4; } const dm = rho * 2 * Math.PI * r * Math.abs(A); M += dm; S += dm * z; I += dm * (r * r / 2 + z * z); }
+  const c = S / M, arm = p.nr * (p.z - c) - p.nz * p.r; return 1 / M + arm * arm / (I - M * c * c);
+}
+/** Strike. modes: [{f}], phi from strikeShape. Returns contact times and force, plus each mode's complex amplitude just after the clapper leaves:
+ *  q_i(t) = Re[(a_i + i b_i) e^{-iω_i (t - end)}]. */
+function strike(modes, phi, { mass, radius, speed = 1, bellRadius = Infinity, mat, clapper = IRON, rigid = 0, dt = 0, tMax = .03, keep = 0, watch = 0 }) {
+  const Es = 1 / ((1 - mat.nu ** 2) / mat.E + (1 - clapper.nu ** 2) / clapper.E), Rs = 1 / (1 / radius - 1 / bellRadius), k = 4 / 3 * Es * Math.sqrt(Rs), N = modes.length, w = Float64Array.from(modes, m => 2 * Math.PI * m.f);
+  dt ||= Math.min(1 / (24 * Math.max(...modes.map(m => m.f))), 4e-6); const c = w.map(x => Math.cos(x * dt)), s = w.map(x => Math.sin(x * dt)), q = new Float64Array(N), v = new Float64Array(N);   // v = q'/ω
+  let y = 0, vy = speed, X = 0, vX = 0, t = 0, F = 0, first = 0, last = 0, impulse = 0, peak = 0, touching = 0, bounces = 0, on = false; const force = [], history = [];
+  while (t < tMax) {
+    let u = X; for (let i = 0; i < N; i++) u += phi[i] * q[i];
+    const d = y - u; F = d > 0 ? k * d * Math.sqrt(d) : 0; force.push(F);
+    if (F > 0) { last = t; touching += dt; impulse += F * dt; if (F > peak) peak = F; if (!on) { on = true; bounces++; } } else { on = false; if (t > last + Math.max(watch, 1.5 * (last - first) + 40 * dt)) break; }
+    vy -= F / mass * dt; y += vy * dt; vX += F * rigid * dt; X += vX * dt;
+    for (let i = 0; i < N; i++) { const e = phi[i] * F / (w[i] * w[i]), a = q[i] - e, b = v[i]; q[i] = e + a * c[i] + b * s[i]; v[i] = b * c[i] - a * s[i]; }
+    t += dt; if (keep && force.length % keep === 0) { const o = new Float64Array(2 * N); for (let i = 0; i < N; i++) { o[2 * i] = q[i]; o[2 * i + 1] = v[i]; } history.push(o); }
+  }
+  return { ms: 1000 * (last - first + dt), touching: 1000 * touching, bounces, peak, impulse, dt, force, history, t, a: q, b: v, rebound: -vy };
+}
+
+return { strike, strikeShape, rigidCompliance, soundBow, IRON };
+})();
+const m6 = (() => {
+
+// Sound radiated by a vibrating body of revolution: direct boundary-element solution of the exterior Helmholtz equation,
+// one Fourier harmonic at a time. Time factor e^{-iωt}. The surface is a chain of straight segments [r,z] whose normal
+// points into the air; pressure and normal velocity are constant on each segment.
+const AIR = { c: 343, rho: 1.205 };                                // about 20 °C
+
+const GL = new Map();
+function gauss(n) {                                                       // Gauss-Legendre nodes and weights on 0..1
+  if (GL.has(n)) return GL.get(n);
+  const x = new Float64Array(n), w = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let z = Math.cos(Math.PI * (i + .75) / (n + .5)), d = 1; for (let k = 0; k < 50; k++) { let a = 1, b = 0; for (let j = 0; j < n; j++) { const c = b; b = a; a = ((2 * j + 1) * z * b - j * c) / (j + 1); } d = n * (z * a - b) / (z * z - 1); const dz = a / d; z -= dz; if (Math.abs(dz) < 1e-15) break; } x[i] = (1 - z) / 2; w[i] = 1 / ((1 - z * z) * d * d); }
+  const o = { x, w }; GL.set(n, o); return o;
+}
+// Integral over θ of G cos nθ and ∂G/∂n_y cos nθ for a source ring (r,z) with normal (nr,nz) seen from (r0,z0). Result in OUT.
+const OUT = new Float64Array(4);
+function ring(r0, z0, r, z, nr, nz, n, k, m) {
+  const dz = z - z0, d2 = (r - r0) ** 2 + dz * dz, rr = r * r0; OUT.fill(0);
+  if (rr < 1e-14) { if (n) return; const R = Math.sqrt(d2), g = 1 / (2 * R), c = Math.cos(k * R), s = Math.sin(k * R), q = (nr * (r - r0) + nz * dz) / (R * R); OUT[0] = g * c; OUT[1] = g * s; OUT[2] = g * q * (-k * R * s - c); OUT[3] = g * q * (k * R * c - s); return; }
+  const a = Math.min(4, Math.max(1e-7, Math.sqrt(d2 / rr))), U = Math.asinh(Math.PI / a), { x, w } = gauss(m);   // sinh map: dense near θ = 0
+  for (let i = 0; i < m; i++) {
+    const u = U * x[i], t = a * Math.sinh(u), h = Math.sin(t / 2), R2 = d2 + 4 * rr * h * h, R = Math.sqrt(R2), ct = 1 - 2 * h * h;
+    const f = w[i] * U * a * Math.cosh(u) * Math.cos(n * t) / (2 * Math.PI * R), c = Math.cos(k * R) * f, s = Math.sin(k * R) * f, q = (nr * (r - r0 * ct) + nz * dz) / R2;
+    OUT[0] += c; OUT[1] += s; OUT[2] += q * (-k * R * s - c); OUT[3] += q * (k * R * c - s);
+  }
+}
+/** Segment mid-points, normals, lengths. `chain` runs so that (dz, -dr) points into the air. */
+function surface(chain) {
+  const s = []; for (let i = 0; i + 1 < chain.length; i++) { const [r1, z1] = chain[i], [r2, z2] = chain[i + 1], l = Math.hypot(r2 - r1, z2 - z1); if (l < 1e-12) continue; s.push({ r1, z1, r2, z2, l, r: (r1 + r2) / 2, z: (z1 + z2) / 2, nr: (z2 - z1) / l, nz: -(r2 - r1) / l }); }
+  return s;
+}
+// Adds the integral over part [a,b] of segment e, seen from (r0,z0). Splits when the point is close.
+function segment(e, r0, z0, n, k, m, a, b, depth, acc) {
+  const mid = (a + b) / 2, len = (b - a) * e.l, d = Math.hypot(e.r1 + (e.r2 - e.r1) * mid - r0, e.z1 + (e.z2 - e.z1) * mid - z0);
+  if (d < 1.1 * len && depth < 7) { segment(e, r0, z0, n, k, m, a, mid, depth + 1, acc); segment(e, r0, z0, n, k, m, mid, b, depth + 1, acc); return; }
+  const { x, w } = gauss(d < 3 * len ? 4 : 2);
+  for (let i = 0; i < x.length; i++) { const t = a + (b - a) * x[i], r = e.r1 + (e.r2 - e.r1) * t; ring(r0, z0, r, e.z1 + (e.z2 - e.z1) * t, e.nr, e.nz, n, k, m); const v = w[i] * len * r; for (let q = 0; q < 4; q++) acc[q] += v * OUT[q]; }
+}
+function selfTerm(e, n, k, m, acc) {                                      // singular segment: s = t² removes the logarithm
+  const { x, w } = gauss(8);
+  for (const sg of [-1, 1]) for (let i = 0; i < 8; i++) { const t = x[i] * x[i] * .5, u = .5 + sg * t, r = e.r1 + (e.r2 - e.r1) * u; ring(e.r, e.z, r, e.z1 + (e.z2 - e.z1) * u, e.nr, e.nz, n, k, m); const v = w[i] * x[i] * e.l * r; for (let q = 0; q < 4; q++) acc[q] += v * OUT[q]; }
+}
+/** Solve for one mode. vn: real normal-velocity amplitude per segment, times cos nθ. Returns complex surface pressure,
+ *  radiated power (W, cycle average) and a function giving complex pressure at any point (r,z) in the plane θ = 0. */
+function radiate(surf, vn, n, f, air = AIR) {
+  const N = surf.length, k = 2 * Math.PI * f / air.c, A = new Float64Array(N * (N + 1) * 2), W = 2 * (N + 1), io = 2 * Math.PI * f * air.rho, acc = new Float64Array(4);
+  let rmax = 0; for (const e of surf) rmax = Math.max(rmax, e.r); const m = Math.ceil(12 + 1.3 * n + 1.1 * k * rmax);
+  for (let i = 0; i < N; i++) {
+    let br = 0, bi = 0; const p = surf[i];
+    for (let j = 0; j < N; j++) {
+      acc.fill(0); if (i === j) selfTerm(p, n, k, m, acc); else segment(surf[j], p.r, p.z, n, k, m, 0, 1, 0, acc);
+      A[i * W + 2 * j] = (i === j ? .5 : 0) - acc[2]; A[i * W + 2 * j + 1] = -acc[3];
+      br += acc[1] * io * vn[j]; bi -= acc[0] * io * vn[j];                // -∫ G (iωρ v)
+    }
+    A[i * W + 2 * N] = br; A[i * W + 2 * N + 1] = bi;
+  }
+  for (let c = 0; c < N; c++) {                                           // complex Gaussian elimination with pivoting
+    let p = c, best = 0; for (let r = c; r < N; r++) { const v = Math.hypot(A[r * W + 2 * c], A[r * W + 2 * c + 1]); if (v > best) { best = v; p = r; } }
+    if (p !== c) for (let j = 2 * c; j < W; j++) { const t = A[c * W + j]; A[c * W + j] = A[p * W + j]; A[p * W + j] = t; }
+    const pr = A[c * W + 2 * c], pi = A[c * W + 2 * c + 1], q = pr * pr + pi * pi;
+    for (let r = c + 1; r < N; r++) { const ar = A[r * W + 2 * c], ai = A[r * W + 2 * c + 1], fr = (ar * pr + ai * pi) / q, fi = (ai * pr - ar * pi) / q; if (!fr && !fi) continue; for (let j = 2 * c; j < W; j += 2) { const x = A[c * W + j], y = A[c * W + j + 1]; A[r * W + j] -= fr * x - fi * y; A[r * W + j + 1] -= fr * y + fi * x; } }
+  }
+  const P = new Float64Array(2 * N);
+  for (let r = N - 1; r >= 0; r--) { let x = A[r * W + 2 * N], y = A[r * W + 2 * N + 1]; for (let j = r + 1; j < N; j++) { const ar = A[r * W + 2 * j], ai = A[r * W + 2 * j + 1]; x -= ar * P[2 * j] - ai * P[2 * j + 1]; y -= ar * P[2 * j + 1] + ai * P[2 * j]; } const pr = A[r * W + 2 * r], pi = A[r * W + 2 * r + 1], q = pr * pr + pi * pi; P[2 * r] = (x * pr + y * pi) / q; P[2 * r + 1] = (y * pr - x * pi) / q; }
+  const ang = n ? Math.PI : 2 * Math.PI; let power = 0, reactive = 0; for (let j = 0; j < N; j++) { const s = surf[j].l * surf[j].r * ang * vn[j] / 2; power += P[2 * j] * s; reactive += P[2 * j + 1] * s; }
+  const at = (r, z) => { let x = 0, y = 0; for (let j = 0; j < N; j++) { acc.fill(0); segment(surf[j], r, z, n, k, m, 0, 1, 0, acc); x += acc[2] * P[2 * j] - acc[3] * P[2 * j + 1] + acc[1] * io * vn[j]; y += acc[2] * P[2 * j + 1] + acc[3] * P[2 * j] - acc[0] * io * vn[j]; } return [x, y]; };
+  return { P, power, reactive, at };
+}
+
+return { AIR, surface, radiate };
+})();
+const m7 = (() => {
+const { BellSolver, BRONZE } = m0;
+const { mesh } = m2;
+const { surface, radiate, AIR } = m6;
+// From a solved bell to what it sounds like: all its modes, how each one radiates, and how fast each dies away.
+
+
+
+
+/** Every mode up to fMax, harmonics nMin..nMax (0 breathing and twisting, 1 swinging, 2 and up the ringing ones), for a bell hanging free.
+ *  Shapes are scaled to unit modal mass over the whole solid. The solver leaves out the factor from going round the axis (π, or 2π for n = 0), so it is put in here. */
+function bellModes(pts, D, mat = BRONZE, opt = {}) { const { ns = 40, nt = 2 } = opt; return modesOf(mesh(pts, D, ns, nt), mat, { ...opt, ns, nt, size: D }); }
+function modesOf(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
+  const s = new BellSolver(ns, nt); s.assemble(g.R, g.Z, mat); const out = [];
+  for (let n = nMin; n <= nMax; n++) { let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
+  return { grid: g, modes: out.sort((a, b) => a.f - b.f) };
+}
+/** The bell's skin as a closed chain of nodes: up the outside, down the inside, across the lip. `skip` thins it (must divide 2 ns). */
+function skin({ ns, nt }, skip = 1) { const m = 2 * nt + 1, n = 2 * ns + 1, id = []; for (let i = 0; i < n; i += skip) id.push(i * m); for (let i = n - 1; i >= 0; i -= skip) id.push(i * m + m - 1); id.push((m - 1) / 2, 0); return id; }
+function skinSurface(grid, skip = 1) { const id = skin(grid, skip), s = surface(id.map(i => [grid.R[i], grid.Z[i]])); let k = 0; for (let e = 0; e + 1 < id.length; e++) { const a = id[e], b = id[e + 1]; if (Math.hypot(grid.R[a] - grid.R[b], grid.Z[a] - grid.Z[b]) < 1e-12) continue; s[k].a = a; s[k++].b = b; } return s; }
+/** Radiation of one mode vibrating with unit modal amplitude (energy ω²/2). `rate` is the amplitude decay rate in 1/s caused by sound alone. */
+function radiateMode(surf, mode, air = AIR) {
+  const w = 2 * Math.PI * mode.f, x = mode.x, vn = surf.map(e => w * ((x[3 * e.a] + x[3 * e.b]) / 2 * e.nr + (x[3 * e.a + 2] + x[3 * e.b + 2]) / 2 * e.nz)), r = radiate(surf, vn, mode.n, mode.f, air);
+  return { ...r, vn, rate: r.power / (w * w) };
+}
+const DB = 20 / Math.LN10;                                         // amplitude decay rate 1/s -> dB/s
+
+return { bellModes, skinSurface, radiateMode };
+})();
+const m8 = (() => {
+const { BRONZE } = m0;
+const { AIR } = m6;
+const { bellModes, skinSurface, radiateMode } = m7;
+const { soundBow, strikeShape, rigidCompliance, strike, IRON } = m5;
+// The whole chain: shape -> modes -> strike -> sound at a listener's ear.
+
+
+
+
+/** EMPIRICAL. Metal loss factor of bell bronze, fitted to the decay of 12 partials of two carillon bells (npm run decay). */
+const METAL_LOSS = 2.2e-4;
+/** EMPIRICAL. Real clappers stay on the bell 1.7 to 3.3 times longer than solid cast iron should (npm run contact). Taking the clapper this much
+ *  softer than iron fits all three measured bells within 15%. Why it is needed isn't known. */
+const CONTACT_SOFTNESS = .03;
+/** EMPIRICAL. Clapper ball diameter and mass, a trend through three real carillon clappers (Fletcher et al. 2002). */
+const clapperFor = D => { const d = .167 * D * (D / 1.2) ** -.29; return { radius: d / 2, mass: 1.55 * IRON.rho * Math.PI / 6 * d ** 3 }; };
+
+const aWeight = f => { const q = f * f; return 1.2589 * 12194 ** 2 * q * q / ((q + 20.6 ** 2) * Math.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2)); };
+/** Strike first, then work out the sound. Every mode takes part in the strike; radiation is solved only for those that could be heard:
+ *  within `floor` dB of the loudest if they all radiated perfectly, at most `most` of them. The rest are left silent.
+ *  Each partial: { n, k, f, rate (1/s), gain [re, im] (Pa per unit modal displacement at the listener), amp (Pa), a, b }. */
+function voice(pts, D, { mat = BRONZE, loss = METAL_LOSS, fMax = 12000, ns = 40, nt = 2, speed = 1, rate = 48000, clapper = clapperFor(D), softness = CONTACT_SOFTNESS, listener = { dist: 5, angle: 0, height: 0 }, t = soundBow(pts), air = AIR, floor = 45, most = 140 } = {}) {
+  const { grid, modes } = bellModes(pts, D, mat, { ns, nt, nMin: 0, nMax: 40, fMax }), surf = skinSurface(grid, ns >= 40 ? 2 : 1), spot = strikeShape(grid, modes, t), over = 8;
+  const hit = strike(modes, spot.phi, { ...clapper, clapper: { ...IRON, E: IRON.E * softness }, speed, bellRadius: spot.r, mat, rigid: rigidCompliance(grid, mat.rho, spot), dt: 1 / rate / over, keep: over });
+  const bound = modes.map((m, i) => { let v = 0; for (const e of surf) { const u = (m.x[3 * e.a] + m.x[3 * e.b]) / 2 * e.nr + (m.x[3 * e.a + 2] + m.x[3 * e.b + 2]) / 2 * e.nz; v += u * u * e.l * e.r; } return 2 * Math.PI * m.f * Math.hypot(hit.a[i], hit.b[i]) * Math.sqrt(v) * aWeight(m.f); });
+  if (!modes.length) throw new Error('this bell is so small that all its tones lie above 12 kHz');
+  const order = [...modes.keys()].sort((i, j) => bound[j] - bound[i]), lim = bound[order[0]] * 10 ** (-floor / 20), partials = [];
+  for (const i of order.slice(0, most)) { if (bound[i] < lim) break; const m = modes[i], r = radiateMode(surf, m, air), g = r.at(listener.dist, listener.height), c = Math.cos(m.n * listener.angle); partials.push({ i, n: m.n, k: m.k, f: m.f, rad: r.rate, rate: r.rate + Math.PI * loss * m.f, gain: [g[0] * c, g[1] * c], amp: Math.hypot(hit.a[i], hit.b[i]) * Math.hypot(...g) * Math.abs(c), bound: bound[i] / bound[order[0]] }); }
+  return { D, pts, partials: partials.sort((a, b) => b.amp - a.amp), solved: modes.length, hit, rate };
+}
+/** Pressure in pascals at the listener. The last `fade` seconds are faded out so that a long hum doesn't end in a click. */
+function render(v, seconds = 8, fade = 1.5) {
+  const rate = v.rate, H = v.hit.history, h = H.length, out = new Float64Array(Math.round(seconds * rate));
+  for (const p of v.partials) {
+    const [gr, gi] = p.gain, i = p.i, w = 2 * Math.PI * p.f;               // Re[ g * (-i)(a + i b) e^{-iwt} ] = gr*b + gi*a at each instant
+    for (let s = 0; s < Math.min(h, out.length); s++) out[s] += gr * H[s][2 * i + 1] + gi * H[s][2 * i];
+    const damp = Math.exp(-p.rate / rate), c = Math.cos(w / rate) * damp, sn = Math.sin(w / rate) * damp; let a = H[h - 1][2 * i], b = H[h - 1][2 * i + 1];
+    for (let s = h; s < out.length; s++) { const x = a * c + b * sn; b = b * c - a * sn; a = x; out[s] += gr * b + gi * a; }
+  }
+  const F = Math.min(out.length, Math.round(fade * rate)); for (let i = 0; i < F; i++) out[out.length - 1 - i] *= .5 - .5 * Math.cos(Math.PI * i / F);
+  return out;
+}
+/** ESTIMATE of the strike note, the pitch people sing back. In real bells it sits near half the nominal, because the ear hears the
+ *  nominal, twelfth and upper octave (4,0) (5,0) (6,0) as harmonics 2, 3 and 4 of a missing note. Finds the best fit within a tone of there. */
+function strikeNote(partials) {
+  const get = n => partials.find(p => p.n === n && p.k === 0), nom = get(4); if (!nom) return null;
+  const L = [4, 5, 6].map((n, i) => [get(n), i + 2]).filter(x => x[0]).map(([p, h]) => [p.f / h, p.amp * aWeight(p.f)]); let best = [0, nom.f / 2];
+  for (let c = -200; c <= 200; c++) { const f = nom.f / 2 * 2 ** (c / 1200); let s = 0; for (const [g, w] of L) s += w * Math.exp(-((1200 * Math.log2(g / f) / 50) ** 2)); if (s > best[0]) best = [s, f]; } return best[1];
+}
+function wav(x, rate, peak = .9) {
+  let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); const b = new DataView(new ArrayBuffer(44 + 2 * x.length)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); b.setUint32(4, 36 + 2 * x.length, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, rate, true); b.setUint32(28, 2 * rate, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, 2 * x.length, true);
+  for (let i = 0; i < x.length; i++) b.setInt16(44 + 2 * i, Math.round(x[i] / (m || 1) * peak * 32767), true); return { bytes: new Uint8Array(b.buffer), peakPa: m };
+}
+
+return { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight };
+})();
+const m9 = (() => {
+const { mesh, sample } = m2;
+// Draws the bell the way founders draw one: the left half from outside, the front right quarter cut away so the wall shows in section.
+// x right, y towards you, z up. We look slightly up into the mouth: screen height = z cos(TILT) + y sin(TILT).
+
+const TILT = 13 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT), ROWS = 41, COLS = 91, A0 = Math.PI / 2, A1 = 2 * Math.PI;
+const VS = `attribute vec3 p,n;attribute vec2 m;uniform vec4 v;uniform vec2 o;varying vec3 N,P;varying vec2 M;void main(){N=n;P=p;M=m;gl_Position=vec4((p.x*v.x+o.x),((p.z*${CT.toFixed(5)}+p.y*${ST.toFixed(5)})*v.y+o.y),(-p.y*${CT.toFixed(5)}+p.z*${ST.toFixed(5)})*.5,1.);}`;
+const FS = `precision highp float;varying vec3 N,P;varying vec2 M;uniform float glow;
+float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){vec3 n=normalize(N);
+ if(M.x>1.5){float s=.5+.5*sin((P.x+P.z)*420.);vec3 c=mix(vec3(.86,.58,.33),vec3(.95,.72,.47),s*.55+.2*ns(P*60.));gl_FragColor=vec4(c+glow*vec3(.12,.07,.02),1.);return;}
+ vec3 V=vec3(0.,${CT.toFixed(4)},${(-ST).toFixed(4)});if(dot(n,V)<0.)n=-n;
+ vec3 L=normalize(vec3(-.55,.62,.62));float d=max(dot(n,L),0.),sky=.5+.5*n.z,sp=pow(max(dot(n,normalize(L+V)),0.),38.);
+ float ang=atan(P.y,P.x),streak=ns(vec3(ang*16.,3.,P.z*2.2))*.6+ns(vec3(ang*47.,9.,P.z*5.))*.4,blot=ns(P*7.)*.5+ns(P*23.)*.3+ns(P*80.)*.2;
+ float ring=.5+.5*sin(P.z*330.);
+ vec3 bronze=mix(vec3(.20,.135,.08),vec3(.30,.20,.115),blot),verd=mix(vec3(.17,.34,.30),vec3(.30,.50,.44),blot);
+ float w=smoothstep(.34,.74,.55*streak+.45*blot+.22*n.z-.02*ring);
+ vec3 c=M.x<.5?mix(bronze,verd,w*.85):mix(vec3(.23,.165,.11),vec3(.20,.27,.235),blot);
+ c*=M.x<.5?(.30+.36*sky+.95*d):(.42+.40*sky+.75*d);c+=sp*vec3(.95,.82,.6)*(M.x<.5?.30*(1.-.6*w):.12);c+=glow*vec3(.10,.06,.02);gl_FragColor=vec4(pow(c,vec3(.82)),1.);}`;
+class BellView {
+  constructor(canvas) {
+    this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); if (!gl) throw new Error('This browser has no WebGL, which the drawing needs.');
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, pr = this.pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+    this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), m: gl.getAttribLocation(pr, 'm'), v: gl.getUniformLocation(pr, 'v'), o: gl.getUniformLocation(pr, 'o'), glow: gl.getUniformLocation(pr, 'glow') };
+    const G = ROWS * COLS, V = this.count = 2 * G + 2 * ROWS + 2 * COLS; this.pos = new Float32Array(3 * V); this.nor = new Float32Array(3 * V); const mat = new Float32Array(2 * V), ix = [];
+    for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { mat[2 * (s * G + i * COLS + j)] = s; if (i + 1 < ROWS && j + 1 < COLS) { const a = s * G + i * COLS + j; ix.push(a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS); } }
+    for (let i = 0; i < 2 * ROWS; i++) mat[2 * (2 * G + i)] = 2; for (let i = 0; i + 1 < ROWS; i++) { const a = 2 * G + 2 * i; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const l = 2 * G + 2 * ROWS; for (let j = 0; j < 2 * COLS; j++) mat[2 * (l + j)] = 1; for (let j = 0; j + 1 < COLS; j++) { const a = l + 2 * j; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    this.nIx = ix.length; const buf = (t, d, u) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; }; this.bp = buf(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW); this.bn = buf(gl.ARRAY_BUFFER, this.nor, gl.DYNAMIC_DRAW); this.bm = buf(gl.ARRAY_BUFFER, mat, gl.STATIC_DRAW); this.bi = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+    gl.enable(gl.DEPTH_TEST); this.wob = []; this.strikeAt = Math.PI * .75; this.resize();
+  }
+  resize() { const r = this.canvas.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.canvas.width = Math.round(r.width * d); this.canvas.height = Math.round(r.height * d); this.gl.viewport(0, 0, this.canvas.width, this.canvas.height); }
+  /** Fit: the drawing keeps a steady scale unless the bell would leave the frame. */
+  setShape(pts) { this.pts = pts; const g = this.g = mesh(pts, 1, 20, 1); let w = 0, lo = 9, hi = -9; for (let i = 0; i < g.R.length; i++) { w = Math.max(w, g.R[i]); lo = Math.min(lo, g.Z[i]); hi = Math.max(hi, g.Z[i]); } this.rim = w; this.lo = lo; this.hi = hi; const S = Math.min((this.w - 28) / (2 * Math.max(w, .5)), (this.h - 26) / (Math.max(hi - lo, .7) * CT + 2 * w * ST)), t = { S, cy: (hi + lo) / 2 * CT }; this.fit = this.fit && !this.snap ? { S: this.fit.S + (t.S - this.fit.S) * .2, cy: this.fit.cy + (t.cy - this.fit.cy) * .2 } : t; this.snap = false; }
+  toScreen(r, z, y = 0) { return [this.w / 2 + r * this.fit.S, this.h / 2 - (z * CT + y * ST - this.fit.cy) * this.fit.S]; }
+  /** Screen point -> [r, z] on the plane of the cut. */
+  toSection(x, y) { return [(x - this.w / 2) / this.fit.S, ((this.h / 2 - y) / this.fit.S + this.fit.cy) / CT]; }
+  /** Nearest place on the wall to a screen point: { t, dist (px), side: +1 outer / -1 inner }. */
+  nearWall(x, y) { let best = { dist: Infinity }; for (let i = 0; i <= 160; i++) { const t = i / 160, [r, z, h] = sample(this.pts, t), [a, b] = this.toScreen(r, z), d = Math.max(0, Math.hypot(a - x, b - y) - h * this.fit.S / 2); if (d < best.dist || (d === best.dist && Math.hypot(a - x, b - y) < best.mid)) best = { t, dist: d, mid: Math.hypot(a - x, b - y) }; } const q = Math.min(1, best.t + .01), p = Math.max(0, best.t - .01), a = sample(this.pts, p), b = sample(this.pts, q), m = sample(this.pts, best.t), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], [r, z] = this.toSection(x, y); return { ...best, n, side: (r - m[0]) * n[0] + (z - m[1]) * n[1] >= 0 ? 1 : -1 }; }
+  /** Screen point on the outside of the bell -> { t, a (angle round the bell) } or null. */
+  pickOutside(x, y) { let best = null, bd = 18 ** 2; for (let i = 0; i < ROWS; i++) for (let j = 0; j <= 24; j++) { const a = A0 + (Math.PI * 1.02 - A0) * j / 24, r = this.g.R[3 * i], [u, v] = this.toScreen(r * Math.cos(a), this.g.Z[3 * i], r * Math.sin(a)), d = (u - x) ** 2 + (v - y) ** 2; if (d < bd) { bd = d; best = { t: i / (ROWS - 1), a, x: u, y: v }; } } return best; }
+  /** wob: [{ n, x (mode shape), q }], q already scaled for drawing. */
+  draw(wob, glow = 0) {
+    const { gl, pos, nor, g } = this, G = ROWS * COLS, TH = this.th ??= Array.from({ length: COLS }, (_, j) => A0 + (A1 - A0) * j / (COLS - 1)), C = TH.map(Math.cos), S = TH.map(Math.sin), tr = wob.map(w => [TH.map(a => Math.cos(w.n * (a - this.strikeAt))), TH.map(a => Math.sin(w.n * (a - this.strikeAt)))]);
+    const put = (at, node, j) => { let r = g.R[node], z = g.Z[node], v = 0; for (let k = 0; k < wob.length; k++) { const w = wob[k], c = tr[k][0][j] * w.q, s = tr[k][1][j] * w.q; r += w.x[3 * node] * c; v += w.x[3 * node + 1] * s; z += w.x[3 * node + 2] * c; } pos[at] = r * C[j] - v * S[j]; pos[at + 1] = r * S[j] + v * C[j]; pos[at + 2] = z; };
+    for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) put(3 * (s * G + i * COLS + j), 3 * i + 2 * s, j);
+    for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { const o = s * G, I = i === ROWS - 1 ? i - 1 : i, a = 3 * (o + Math.max(0, I - 1) * COLS + j), b = 3 * (o + Math.min(ROWS - 2, I + 1) * COLS + j), c = 3 * (o + I * COLS + Math.max(0, j - 1)), d = 3 * (o + I * COLS + Math.min(COLS - 1, j + 1)), ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[c], vy = pos[d + 1] - pos[c + 1], vz = pos[d + 2] - pos[c + 2], q = 3 * (o + i * COLS + j); if (i === ROWS - 1) { nor[q] = 0; nor[q + 1] = 0; nor[q + 2] = 1; } else { nor[q] = vy * uz - vz * uy; nor[q + 1] = vz * ux - vx * uz; nor[q + 2] = vx * uy - vy * ux; } }
+    for (let i = 0; i < ROWS; i++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * i + s), b = 3 * (s * G + i * COLS + COLS - 1); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 1] = 1; }
+    for (let j = 0; j < COLS; j++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * ROWS + 2 * j + s), b = 3 * (s * G + j); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 2] = -1; }
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const at = (b, l, n, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }; at(this.bp, this.loc.p, 3, pos); at(this.bn, this.loc.n, 3, nor); at(this.bm, this.loc.m, 2);
+    const { S: K, cy } = this.fit; gl.uniform4f(this.loc.v, 2 * K / this.w, 2 * K / this.h, 0, 0); gl.uniform2f(this.loc.o, 0, -2 * K * cy / this.h); gl.uniform1f(this.loc.glow, glow); gl.drawElements(gl.TRIANGLES, this.nIx, gl.UNSIGNED_SHORT, 0);
+  }
+}
+
+return { BellView };
+})();
+const m10 = (() => {
+const { LIMITS, PARTIALS } = m3;
+const { parseChord, placements, midiToHz, hzToMidi, noteName } = m4;
+const { mesh, massOf, sizeOf, sample, foldMargin } = m2;
+const { strike, strikeShape, rigidCompliance, soundBow, IRON } = m5;
+const { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } = m8;
+const { BRONZE } = m0;
+const { BellView } = m9;
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
+/** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
+const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend' }, stats = window.strickle = { lag: [], S };
+const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
+let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
+
+// ---- sound
+let ctx = null, node = null, ready = null;
+function audio() {
+  if (ready) { if (ctx.state !== 'running') ctx.resume(); return ready; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* only Safari has it */ }
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); ctx.resume();
+  return ready = ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(SYNTH_SRC))   // a blob is refused when the page is opened as a local file
+    .then(() => { node = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); node.connect(ctx.destination); stats.ctx = ctx; stats.node = node; tune(); }).catch(e => { say('This browser could not start the sound: ' + e.message, true); });
+}
+/** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
+const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
+function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k); T.push([id, p.f, p.rate, p.gr, p.gi, p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0]); } node.port.postMessage({ tune: T }); }
+let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
+const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
+async function ring({ t = null, a = Math.PI * .75, speed = 1 } = {}) {
+  const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? sol.bow, spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
+  const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
+  const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let sum = 0, top = 0; const list = [];
+  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); m.last = q; if (sol.playing.has(id)) { sum += q * Math.hypot(p.gr, p.gi); list.push([id, phi[i]]); } ringing.set(id, { q: Math.hypot(q, amp(id, now)), t: now, rate: p.rate }); top += q * m.big * k; });
+  scaleQ = Math.max(scaleQ * .5, 0) || 0; scaleQ = .05 / (top || 1) * k; view.strikeAt = a; wake(); sung(); await started; if (!node) return;
+  node.port.postMessage({ level: .85 / (sum || 1) * Math.min(1, .35 + .65 * speed), force, phi: list });
+}
+
+// ---- solving, in workers
+const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })), mk = f => { const w = new Worker(url); w.onmessage = e => f(e.data, w); w.onerror = e => say('The solver stopped: ' + e.message, true); return w; };
+const live = mk(m => { if (m.type === 'quick') onQuick(m); else if (m.type === 'full') onFull(m); else if (m.gen === S.gen) say('This shape can\'t be solved. Try undo.', true); });
+const pool = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, () => { const w = mk((m, me) => { onRad(m); feed(me); }); w.idle = true; return w; }); let jobs = [], fix = new Map(), pending = 0;
+const feed = w => { const j = jobs.shift(); w.idle = !j; if (j) w.postMessage(j); };
+let settleTimer = 0;
+function shape(pts, { settle = true } = {}) { S.pts = pts; S.gen++; view.setShape(pts); live.postMessage({ type: 'shape', gen: S.gen, pts, settle, fMax: 7000, sent: performance.now() }); clearTimeout(settleTimer); if (!settle) settleTimer = setTimeout(() => shape(S.pts), 160); wake(); }
+function onQuick(m) {
+  const sol = S.sol; if (!sol) return; const now = new Map(m.modes.map(([n, k, f]) => [key(n, k), f])), was = sol.quick; let sum = 0, cnt = 0;
+  for (const [id, f] of now) if (was.has(id)) { sum += Math.log(f / was.get(id)); cnt++; } const all = Math.exp(cnt ? sum / cnt : 0);
+  for (const o of sol.modes) { const id = key(o.n, o.k), near = now.has(id) ? id : key(o.n, 3); o.f = now.has(near) && was.has(near) ? o.f0 * now.get(near) / was.get(near) : o.f0 * all; }
+  tune(); cards(); stats.lag.push(performance.now() - m.sent); if (stats.lag.length > 2000) stats.lag.shift();
+}
+function onFull(m) {
+  if (m.gen !== S.gen) return; fix = new Map(m.fix.map(([n, k, c]) => [key(n, k), c])); const old = new Map((S.sol?.modes ?? []).map(o => [key(o.n, o.k), o])), quick = new Map();
+  const modes = m.modes.map(o => { const id = key(o.n, o.k), p = old.get(id); quick.set(id, o.f); let big = 0; for (let i = 0; i < o.x.length; i += 3) big = Math.max(big, Math.abs(o.x[i])); const f = o.f * (fix.get(id) ?? .996); return { n: o.n, k: o.k, f, f0: f, x: o.x, big, gain: p?.gain, rad: p?.rad, fresh: false, guess: big * f * .02, raw: o }; });
+  const sol = { grid: m.grid, modes, quick, bow: soundBow(S.pts), gen: m.gen }, spot = strikeShape(m.grid, modes, sol.bow), h = strike(modes, spot.phi, { ...clapperFor(1), clapper: { ...IRON, E: IRON.E * Math.max(S.soft, .1) }, bellRadius: Math.max(spot.r, .3), mat: BRONZE, rigid: rigidCompliance(m.grid, BRONZE.rho, spot), dt: 5e-6 });
+  modes.forEach((o, i) => { o.bound = Math.hypot(h.a[i], h.b[i]) * o.f * o.big * aWeight(o.f / S.D); }); sol.play = [...modes].sort((a, b) => b.bound - a.bound).slice(0, 44); sol.playing = new Set(sol.play.map(o => key(o.n, o.k))); const first = !S.sol; S.sol = sol;
+  jobs = sol.play.map(o => ({ type: 'rad', gen: m.gen, id: key(o.n, o.k), grid: m.grid, mode: o.raw })); pending = jobs.length; stats.fullMs = m.ms; for (const w of pool) if (w.idle) feed(w);
+  tune(); cards(); facts(); if (first) stats.ready = performance.now(); if (S.after) { const f = S.after; S.after = null; f(); }
+}
+function onRad(m) { const o = S.sol?.gen === m.gen && S.sol.modes.find(o => key(o.n, o.k) === m.id); if (!o) return; o.gain = m.gain; o.rad = m.rad; for (const r of [ringing.get(m.id)]) if (r) { const now = performance.now(); r.q = amp(m.id, now); r.t = now; r.rate = scaled(o).rate; } if (--pending % 6 === 0) { tune(); if (!pending) { stats.settled = performance.now(); sung(); } } }
+
+// ---- the five tones
+const cardEls = PARTIALS.map(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.setAttribute('aria-pressed', 'false'); b.innerHTML = `<span>${p.name}</span><b></b><span></span><i></i>`; b.onclick = () => solo(key(p.n, p.k)); $('cards').append(b); return { b, id: key(p.n, p.k), note: b.children[1], off: b.children[2], bar: b.children[3] }; });
+const spell = f => { const m = hzToMidi(f), c = Math.round(100 * (m - Math.round(m))); return [noteName(m), c === 0 ? 'in tune' : `${c > 0 ? '+' : '\u2212'}${Math.abs(c)} ct`]; };
+function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.sol.modes.find(o => key(o.n, o.k) === c.id); if (!m) return; const [n, o] = spell(m.f / S.D); if (c.note.textContent !== n) c.note.textContent = n; if (c.off.textContent !== o) c.off.textContent = o; c.b.classList.toggle('asked', !!S.asked && S.asked[i] !== null); }); }
+function solo(id) { S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); tune(); const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: the rim bends into ${2 * p.n} moving parts. Tap again for the whole bell.` : 'The whole bell.'); const now = performance.now(), loud = S.solo === null ? 1 : amp(id, now) / ((S.sol?.modes.find(o => key(o.n, o.k) === id)?.last) || 1); if (!(loud > .3)) ring(); else wake(); }
+function sung() { if (!S.sol) return; const P = S.sol.play.filter(m => m.last).map(m => { const p = scaled(m); return { n: m.n, k: m.k, f: p.f, rate: p.rate, amp: m.last * Math.hypot(p.gr, p.gi) }; }), f = P.length && strikeNote(P); $('sung').textContent = f ? `Heard as one note, it is near ${spell(f).join(' ')} (an estimate).` : 'Tap a tone to hear it alone.'; }
+function facts() { const s = sizeOf(S.pts, S.D), kg = massOf(mesh(S.pts, S.D), 8700), n = kg >= 1000 ? `${(kg / 1000).toPrecision(2)} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`; $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${n}`; S.mouth = s.mouth; }
+const clap = [[.002, 'leather'], [.008, 'wood-soft'], [.09, 'iron, as measured'], [.6, 'hard'], [9, 'ideal, very hard']];
+
+// ---- drawing
+let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
+function frame() {
+  awake = false; const now = performance.now(), sol = S.sol, wob = []; let level = 0;
+  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(30, (.05 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
+    for (const { m, q } of list.slice(0, 7)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * Math.min(9, 1.7 * m.f / pr) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
+    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), a = m?.last ? amp(c.id, now) / m.last : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + Math.log10(a) / 3) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
+  view.draw(wob, Math.min(1, level * 14)); marks(now); if (wob.length || tap) wake();
+}
+function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
+function marks(now) {
+  let s = ''; const [cx, top] = view.toScreen(0, view.hi), [x0, y0] = view.toScreen(-view.rim, view.lo, 0), x1 = view.toScreen(view.rim, view.lo)[0], yb = Math.min(view.h - 3, view.toScreen(0, view.lo, -view.rim)[1] + 12); void y0;
+  if (ghost) s += `<path d="${outline(ghost)}" fill="none" stroke="#15302b" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
+  s += `<path d="M${cx} ${top - 9}V${top - 2}" stroke="#48635c"/><path d="M${x0} ${yb - 4}V${yb + 4}M${x1} ${yb - 4}V${yb + 4}M${x0} ${yb}H${cx - 34}M${cx + 34} ${yb}H${x1}" stroke="#48635c" fill="none"/><text x="${cx}" y="${yb + 4}" text-anchor="middle">${S.mouth ? (100 * S.mouth).toFixed(0) + ' cm' : ''}</text>`;
+  for (const t of grab ? [grab.t] : [.07, .36, .68]) { const [r, z] = sample(S.pts, t), [x, y] = view.toScreen(r, z); s += `<circle cx="${x}" cy="${y}" r="${grab ? 9 : 6.5}" fill="${grab ? '#15302b' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5"/>`; }
+  if (tap) { const u = (now - tap.t) / 420; if (u > 1) tap = null; else s += `<circle cx="${tap.x}" cy="${tap.y}" r="${5 + 26 * u}" fill="none" stroke="#f3f6f4" stroke-width="${3 * (1 - u)}"/>`; }
+  $('marks').innerHTML = s;
+}
+
+// ---- hands
+const ok = p => p.every((q, i) => q[2] >= LIMITS.hMin && q[2] <= LIMITS.hMax && (i === p.length - 1 || q[0] > .03) && q[0] < .8 && q[1] > -.25 && q[1] < 1.6) && foldMargin(p, 160) > LIMITS.fold;
+function pull(g, dr, dz) {                                                 // new control points after moving the grabbed place by (dr, dz)
+  const n = g.from.length - 1, d = dr * g.n[0] + dz * g.n[1], w = i => Math.exp(-(((i / n - g.t) / .1) ** 2)), x = Math.min(n - 1e-6, g.t * n), i0 = Math.floor(x), norm = w(i0) * (1 - x + i0) + w(i0 + 1) * (x - i0);
+  return g.from.map(([r, z, h], i) => { const u = w(i) / norm; if (S.mode === 'thick') { const e = g.side * d * u; return [i === n ? 0 : r + g.n[0] * d * u / 2, z + g.n[1] * d * u / 2, h + e]; } return g.t < .06 || g.t > .94 ? [i === n ? 0 : r + dr * u, z + dz * u, h] : [i === n ? 0 : r + g.n[0] * d * u, z + g.n[1] * d * u, h]; });
+}
+const canvas = $('bell'), local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let down = null;
+canvas.onpointerdown = e => { if (down) return; const [x, y] = local(e), w = view.nearWall(x, y); audio(); canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, x, y, wall: w.dist < 30 && x > view.w / 2 - 8 ? w : null }; e.preventDefault(); };
+canvas.onpointermove = e => {
+  if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
+  const q = view.toSection(x, y), dr = q[0] - grab.at[0], dz = q[1] - grab.at[1]; let lo = 0, hi = 1, p = pull(grab, dr, dz), stop = false; if (!ok(p)) { stop = true; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(pull(grab, dr * m, dz * m))) lo = m; else hi = m; } p = pull(grab, dr * lo, dz * lo); }
+  say(stop ? 'That is as far as this wall can go and still be cast.' : S.mode === 'thick' ? 'Thicker walls ring higher and louder for longer.' : 'The sound is being worked out again as you drag.', stop); shape(p, { settle: false }); facts(); const now = performance.now(); if (now - grab.last > 1000) { if (!grab.last || amp(key(2, 1), now) < .3 * (S.sol?.modes.find(m => m.n === 2 && m.k === 1)?.last || 1) || now - grab.last > 1600) { grab.last = now; ring({ speed: .5 }); } }
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  if (!down || e.pointerId !== down.id) return; const d = down; down = null;
+  if (grab) { S.undo.push({ pts: grab.from, D: S.D, asked: S.asked }); $('undo').disabled = false; grab = null; ghost = null; S.after = () => ring(); shape(S.pts); say(S.asked ? 'Reshaped. The outlined tones are the ones you asked for.' : 'Reshaped. Tap a tone below to hear it alone.'); return; }
+  if (e.type === 'pointercancel') return; const o = view.pickOutside(d.x, d.y); tap = { x: d.x, y: d.y, t: performance.now() }; ring(o ? { t: Math.min(.97, o.t), a: o.a } : {});
+};
+canvas.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); } };
+const setMode = m => { S.mode = m; $('bend').setAttribute('aria-checked', String(m === 'bend')); $('thick').setAttribute('aria-checked', String(m === 'thick')); say(m === 'bend' ? 'Drag the cut wall to bend it.' : 'Drag either face of the cut wall outwards to thicken it, inwards to thin it.'); };
+$('bend').onclick = () => setMode('bend'); $('thick').onclick = () => setMode('thick');
+
+// ---- moving from one bell to another, sounding all the way
+let morph = null;
+function go(pts, D, asked, done) {
+  const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; const me = morph = {}; ring({ speed: .6 });
+  const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
+}
+let designer = null, job = 0;
+$('ask').onsubmit = e => {
+  e.preventDefault(); audio(); let notes; try { notes = parseChord($('notes').value || $('notes').placeholder); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = $('notes').placeholder; $('notes').blur();
+  if (designer) designer.terminate(); const me = ++job, names = notes.map(noteName).join(' '); say(`Looking for a bell that rings ${names}.`); $('find').disabled = true;
+  designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${names}. Try ${m.n}.`); return; } $('find').disabled = false; const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
+    const k = r.asked[1] !== null ? 1 : r.asked.findIndex(x => x !== null), D = r.f[k] / midiToHz(r.asked[k]), kg = massOf(mesh(r.pts, D), 8700); S.undo.push({ pts: S.pts, D: S.D, asked: S.asked }); $('undo').disabled = false; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); }
+    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This rings ${names}, but it is heavier than any bell people ring today.` : `This bell rings ${names}. The outlined tones are yours; a bell always adds others.`, r.off > 5)); });
+  designer.postMessage({ type: 'design', job: me, places: placements(notes) });
+};
+for (const c of ['C4 E G', 'A3 C E', 'C4 E♭ G♭', 'D4 G A', 'C4 F♯ B']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('notes').value = c; $('ask').requestSubmit(); }; $('chips').append(b); }
+$('undo').onclick = () => { const u = S.undo.pop(); if (!u) return; $('undo').disabled = !S.undo.length; audio(); go(u.pts, u.D, u.asked, () => say('Back to the bell before.')); };
+
+// ---- sliders
+const DMIN = .12, DMAX = 3, sizeToSlider = D => 1000 * Math.log(D / DMIN) / Math.log(DMAX / DMIN); $('size').value = sizeToSlider(S.D);
+$('size').oninput = () => { morph = null; S.D = DMIN * (DMAX / DMIN) ** ($('size').value / 1000); tune(); cards(); facts(); wake(); }; $('size').onchange = () => ring();
+const softToSlider = s => 1000 * Math.log(s / .001) / Math.log(1000), hardText = () => { $('hardOut').textContent = clap.find(([m]) => S.soft < m)[1]; }; clap[1][1] = 'soft'; clap[0][1] = 'very soft'; $('hard').value = softToSlider(S.soft);
+$('hard').oninput = () => { S.soft = .001 * 1000 ** ($('hard').value / 1000); hardText(); }; $('hard').onchange = () => ring();
+new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
+hardText(); shape(S.pts); facts();
+
+return {  };
+})();
+</script>
+</body>
+</html>
