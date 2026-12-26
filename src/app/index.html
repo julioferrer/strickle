@@ -25,6 +25,11 @@
   <section class="panel">
     <div class="cards" id="cards" aria-label="The five main tones. Tap one to hear it alone."></div>
     <p class="sung" id="sung"></p>
+    <div class="seg tabs" role="tablist">
+      <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
+    </div>
+    <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas></div>
+    <div id="make" role="tabpanel" aria-labelledby="tabMake">
     <form id="ask">
       <label for="notes">Name a chord</label>
       <div class="row"><input id="notes" name="notes" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="C4 E G"><button type="submit" id="find">Find its bell</button></div>
@@ -32,6 +37,7 @@
     </form>
     <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
     <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
+    </div>
     <details>
       <summary>What am I hearing?</summary>
       <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one and watch the rim: that is the movement making the sound, slowed down and enlarged.</p>

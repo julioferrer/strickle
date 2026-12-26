@@ -3,7 +3,7 @@
 // as the shape changes, so "second mode of n = 2" is a continuous label even when the mode's character changes.
 import { BellSolver, BRONZE } from './fem.js';
 import { shapeGradient } from './gradient.js';
-import { mesh, foldMargin, NS, NT } from './profile.js';
+import { mesh, foldMargin, crosses, NS, NT } from './profile.js';
 
 const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
 
@@ -14,7 +14,12 @@ const ALL = [...PARTIALS, ...UPPER], HARMONIES = [2, 3, 4, 5, 6], MANY = n => n 
 export const withUpper = t => t[4] === null ? t : [...t.slice(0, 5), t[4] + 7.01955, t[4] + 12];
 export const BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];
 export const LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wall in mouth diameters: 16 mm to 105 mm at 1 m. fold: see foldMargin
-const worstOf = c => Math.max(...c.slice(0, 5).map(Math.abs));               // the upper two are wishes, not promises
+/** Could this wall be cast at all? '' if so, else the first reason: 'thin', 'thick', 'bend' (folds too sharply), 'size' (absurd height or width), 'cross' (runs into itself). */
+export function castable(pts, slack = 0) {
+  for (const [i, [r, z, h]] of pts.entries()) { if (h < LIMITS.hMin * (1 - slack)) return 'thin'; if (h > LIMITS.hMax * (1 + slack)) return 'thick'; if (r > .8 || z < -.25 || z > 1.6 || (i < pts.length - 1 && r < .03)) return 'size'; }
+  return foldMargin(pts, 160) < LIMITS.fold - .1 * slack ? 'bend' : crosses(pts) ? 'cross' : '';
+}
+const worstOf = (c, W) => Math.max(...c.map((x, i) => W[i] === 1 ? Math.abs(x) : 0));
 const SOFT = .1;                                                          // .03 leaves a major bell's strike note a semitone flat, .3 is slow and bends shapes further
 const SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h
 
@@ -37,7 +42,8 @@ export function partials(pts, D = 1, mat = BRONZE, vectors = false, count = 5) {
   return { grid: g, modes: ALL.slice(0, count).map(p => m[p.n - 2][p.k]) };
 }
 
-function evaluate(q, target, mu, base, mat, jac) {
+const WEIGHTS = [1, 1, 1, 1, 1, SOFT, SOFT];                              // 1 = must hit; less = a wish
+function evaluate(q, target, mu, base, mat, jac, W, near) {
   const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;
   let s; try { s = partials(pts, 1, mat, jac, target.length); } catch { return null; }
   if (s.modes.some(m => !m)) return null;
@@ -49,9 +55,9 @@ function evaluate(q, target, mu, base, mat, jac) {
   }
   const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));
   const C = 1200 / Math.LN2;
-  for (let i = 0; i < target.length; i++) if (i !== ref && target[i] !== null) { const w = i < 5 ? 1 : SOFT; r.push(w * cents[i]); if (jac) rows.push(lnf[i].map((v, k) => w * C * (v - lnf[ref][k]))); }
+  for (let i = 0; i < target.length; i++) if (i !== ref && target[i] !== null) { const w = W[i]; r.push(w * cents[i]); if (jac) rows.push(lnf[i].map((v, k) => w * C * (v - lnf[ref][k]))); }
   const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };
-  for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start
+  for (let k = 0; k < nq; k++) push(mu * (q[k] - (near ? near[k] : 0)), [[k, mu]]);                             // stay near the start, or near a given shape
   for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth
   for (let i = 0; i < base.length; i++) { const h = pts[i][2], k = 3 * i + 2, lo = Math.log(LIMITS.hMin * 1.03 / h), hi = Math.log(h / (LIMITS.hMax * .97)), w = 400; push(w * Math.max(0, lo), [[k, lo > 0 ? -w * SCALE[2] : 0]]); push(w * Math.max(0, hi), [[k, hi > 0 ? w * SCALE[2] : 0]]); }
   let cost = 0; for (const v of r) cost += v * v;
@@ -64,35 +70,35 @@ export function solveLinear(A, b) {                                         // C
   for (let i = n - 1; i >= 0; i--) { let v = x[i]; for (let k = i + 1; k < n; k++) v -= A[k][i] * x[k]; x[i] = v / A[i][i]; }
   return x;
 }
-/** target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
-export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25 } = {}) {
+/** `near`: shape numbers to stay close to; `muEnd`: how firmly, once on target.
+ *  target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
+export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
-  let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;
-  const MU = 1.5;                                                          // keeps pulling towards smooth and familiar once on target
+  let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
-    const w = worstOf(c.cents); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
+    const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
     c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });
     let ok = false;
     for (let t = 0; t < 7 && !ok; t++) {
       const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
-      const c2 = evaluate(q2, target, mu, base, mat, false);
+      const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
       if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
     }
     if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
-    mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true);
+    mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true, W, near);
   }
-  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
+  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents, W), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }
 /** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
 export function descendFine(target, opt = {}) {
-  const tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
+  const W = opt.weights ?? WEIGHTS, tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = opt.offset ? target.map((t, i) => t === null ? null : t + opt.offset[i]) : target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
   for (let round = 0; round < 5; round++) {
     r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
-    const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents);
-    if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };
+    const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents, W);
+    if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1, offset: aim.map((a, i) => a === null ? 0 : a - target[i]) };
     if (worst <= 2 * tol) break;
     aim = target.map((t, i) => t === null ? null : t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
   }

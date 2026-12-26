@@ -31,6 +31,13 @@ export function foldMargin(pts, steps = 320) {
   }
   return lo;
 }
+/** Does the wall cross or touch itself? Checks the closed outline of the cut, segment against segment. */
+export function crosses(pts, steps = 48) {
+  const a = [], b = []; for (let i = 0; i <= steps; i++) { const t = i / steps, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - 1e-3)), q = sample(pts, Math.min(1, t + 1e-3)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[1] - p[1]) / l * h / 2, y = -(q[0] - p[0]) / l * h / 2; a.push([r + x, z + y]); b.push([r - x, z - y]); }
+  const P = [...a, ...b.reverse()], n = P.length, side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  for (let i = 0; i + 1 < n; i++) for (let j = i + 2; j + 1 < n; j++) { const p = P[i], q = P[i + 1], r = P[j], s = P[j + 1]; if (Math.max(p[0], q[0]) < Math.min(r[0], s[0]) || Math.max(r[0], s[0]) < Math.min(p[0], q[0]) || Math.max(p[1], q[1]) < Math.min(r[1], s[1]) || Math.max(r[1], s[1]) < Math.min(p[1], q[1])) continue; if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) return true; }
+  return false;
+}
 /** Real outside measurements in metres: mouth diameter, height, thinnest and thickest wall. */
 export function sizeOf(pts, D = 1) {
   const g = mesh(pts, D, 60, 1); let w = 0, lo = Infinity, hi = -Infinity, a = Infinity, b = 0; for (let i = 0; i < g.R.length; i++) { w = Math.max(w, g.R[i]); lo = Math.min(lo, g.Z[i]); hi = Math.max(hi, g.Z[i]); }
