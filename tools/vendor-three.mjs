@@ -1,0 +1,9 @@
+// node tools/vendor-three.mjs <three package folder> -> vendor/three/three.js: the two module files of Three.js as one plain script that makes a global THREE. Only the doc comments are left out.
+import { readFileSync, writeFileSync, copyFileSync } from 'node:fs'; import { join } from 'node:path';
+const from = process.argv[2], list = s => s.split(',').map(x => x.trim()).filter(Boolean).map(x => { const [a, b] = x.split(/\s+as\s+/); return [a, b ?? a]; });
+const read = f => readFileSync(join(from, 'build', f), 'utf8').replace(/^[ \t]*\/\*\*[\s\S]*?\*\/[ \t]*\n/gm, '');
+const part = src => { const ins = [], outs = []; const body = src.replace(/^import \{([^}]*)\} from '[^']+';?$/gm, (_, n) => { ins.push(...list(n)); return ''; }).replace(/^export \{([^}]*)\} from '[^']+';?$/gm, (_, n) => { outs.push(...list(n).map(([a, b]) => ['CORE.' + a, b])); return ''; }).replace(/^export \{([^}]*)\};?$/gm, (_, n) => { outs.push(...list(n)); return ''; }); if (/^(import|export) /m.test(body) || /import\.meta/.test(body)) throw new Error('unexpected import or export'); return { ins, outs, body }; };
+const core = part(read('three.core.js')), main = part(read('three.module.js')), obj = o => `{ ${o.map(([a, b]) => `${b}: ${a}`).join(', ')} }`, v = JSON.parse(readFileSync(join(from, 'package.json'))).version;
+const out = `/* Three.js ${v}, MIT licence, copyright 2010-2026 Three.js authors. See vendor/three/LICENSE. */\nconst THREE = (() => {\nconst CORE = (() => {\n${core.body}\nreturn ${obj(core.outs)};\n})();\nconst { ${main.ins.map(([a, b]) => a === b ? a : `${a}: ${b}`).join(', ')} } = CORE;\n${main.body}\nreturn ${obj(main.outs)};\n})();\n`;
+if (/<\/script|<!--/i.test(out)) throw new Error('would end the script tag'); new Function(out);
+writeFileSync('vendor/three/three.js', out); copyFileSync(join(from, 'LICENSE'), 'vendor/three/LICENSE'); console.log((out.length / 1024).toFixed(0) + ' KB', main.outs.length + ' names');
