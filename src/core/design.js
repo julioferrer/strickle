@@ -1,0 +1,95 @@
+// Inverse design: find a castable profile whose five principal partials hit a target.
+// Partials are labelled by (n, order within n). Inside one harmonic, modes of a bell repel rather than cross
+// as the shape changes, so "second mode of n = 2" is a continuous label even when the mode's character changes.
+import { BellSolver, BRONZE } from './fem.js';
+import { shapeGradient } from './gradient.js';
+import { mesh, quality, NS, NT } from './profile.js';
+
+const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
+
+export const PARTIALS = [{ name: 'hum', n: 2, k: 0 }, { name: 'prime', n: 2, k: 1 }, { name: 'tierce', n: 3, k: 0 }, { name: 'quint', n: 3, k: 1 }, { name: 'nominal', n: 4, k: 0 }];
+export const BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];
+export const LIMITS = { hMin: .016, hMax: .105, minQuality: .12 };        // wall in mouth diameters: 16 mm to 105 mm at 1 m
+const SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h
+
+const solver = new BellSolver(NS, NT);
+let fine = null;
+/** Partials on the converged mesh. Slower; use for anything reported to a person. */
+export function partialsFine(pts, D = 1, mat = BRONZE) {
+  fine ??= new BellSolver(...FINE); const g = mesh(pts, D, ...FINE); fine.assemble(g.R, g.Z, mat);
+  const m = [2, 3, 4].map(n => fine.modes(n, n === 4 ? 1 : 2, { shiftHz: 60 / D, steps: 18, vectors: false })); return PARTIALS.map(p => m[p.n - 2][p.k].f);
+}
+const centsOff = (f, target) => f.map((x, i) => 1200 * Math.log2(x / f[1]) - 100 * target[i]);
+export const apply = (q, base = BASE) => base.map((p, i) => [i === base.length - 1 ? 0 : p[0] + SCALE[0] * q[3 * i], p[1] + SCALE[1] * q[3 * i + 1], p[2] * Math.exp(SCALE[2] * q[3 * i + 2])]);
+
+/** Frequencies (Hz) of the five partials for a profile with mouth diameter D metres. */
+export function partials(pts, D = 1, mat = BRONZE, vectors = false) {
+  const g = mesh(pts, D); solver.assemble(g.R, g.Z, mat);
+  const m = [2, 3, 4].map(n => solver.modes(n, n === 4 ? 1 : 2, { shiftHz: 60 / D, steps: 18, vectors }));
+  return { grid: g, modes: PARTIALS.map(p => m[p.n - 2][p.k]) };
+}
+
+function evaluate(q, target, mu, base, mat, jac) {
+  const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(quality(g0) > LIMITS.minQuality)) return null;
+  let s; try { s = partials(pts, 1, mat, jac); } catch { return null; }
+  if (s.modes.some(m => !m)) return null;
+  const f = s.modes.map(m => m.f), rows = [], r = [], cents = f.map((x, i) => 1200 * Math.log2(x / f[1]) - 100 * target[i]);
+  let G = null, dM = null;
+  if (jac) {
+    G = s.modes.map(m => shapeGradient(s.grid.R, s.grid.Z, solver.conn, mat, m));
+    dM = q.map((_, k) => { const d = q.slice(); d[k] += 1e-5; const h = mesh(apply(d, base)); return [h.R.map((v, i) => (v - g0.R[i]) / 1e-5), h.Z.map((v, i) => (v - g0.Z[i]) / 1e-5)]; });
+  }
+  const lnf = jac && G.map(gr => dM.map(([a, b]) => { let v = 0; for (let i = 0; i < a.length; i++) v += gr.dR[i] * a[i] + gr.dZ[i] * b[i]; return v; }));
+  const C = 1200 / Math.LN2;
+  for (const i of [0, 2, 3, 4]) { r.push(cents[i]); if (jac) rows.push(lnf[i].map((v, k) => C * (v - lnf[1][k]))); }
+  const push = (v, d) => { r.push(v); if (jac) { const row = new Array(nq).fill(0); for (const [k, w] of d) row[k] = w; rows.push(row); } };
+  for (let k = 0; k < nq; k++) push(mu * q[k], [[k, mu]]);                                                      // stay near the start
+  for (let c = 0; c < 3; c++) for (let i = 1; i < base.length - 1; i++) { const a = 3 * (i - 1) + c, b = 3 * i + c, d = 3 * (i + 1) + c; push(2 * mu * (q[a] - 2 * q[b] + q[d]), [[a, 2 * mu], [b, -4 * mu], [d, 2 * mu]]); }  // smooth
+  for (let i = 0; i < base.length; i++) { const h = pts[i][2], k = 3 * i + 2, lo = Math.log(LIMITS.hMin * 1.03 / h), hi = Math.log(h / (LIMITS.hMax * .97)), w = 400; push(w * Math.max(0, lo), [[k, lo > 0 ? -w * SCALE[2] : 0]]); push(w * Math.max(0, hi), [[k, hi > 0 ? w * SCALE[2] : 0]]); }
+  let cost = 0; for (const v of r) cost += v * v;
+  return { r, rows, cost, cents, f, pts };
+}
+export function solveLinear(A, b) {                                         // Cholesky, A symmetric positive definite, destroyed
+  const n = b.length, x = Float64Array.from(b);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let v = A[i][j]; for (let k = 0; k < j; k++) v -= A[i][k] * A[j][k]; A[i][j] = i === j ? Math.sqrt(Math.max(v, 1e-12)) : v / A[j][j]; }
+  for (let i = 0; i < n; i++) { let v = x[i]; for (let k = 0; k < i; k++) v -= A[i][k] * x[k]; x[i] = v / A[i][i]; }
+  for (let i = n - 1; i >= 0; i--) { let v = x[i]; for (let k = i + 1; k < n; k++) v -= A[k][i] * x[k]; x[i] = v / A[i][i]; }
+  return x;
+}
+/** target: semitones from the prime [hum, 0, tierce, quint, nominal]. Returns { pts, cents, worst, move, iterations }. */
+export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 40, tol = .5, mu0 = 25 } = {}) {
+  const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
+  let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;
+  for (; it < maxIter && Math.max(...c.cents.map(Math.abs)) > tol; it++) {
+    const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
+    c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });
+    let ok = false;
+    for (let t = 0; t < 7 && !ok; t++) {
+      const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
+      const c2 = evaluate(q2, target, mu, base, mat, false);
+      if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
+    }
+    if (!ok) { if (mu < .5) break; lm = 1; }
+    mu *= .7; c = evaluate(q, target, mu, base, mat, true);
+  }
+  return { q, pts: c.pts, cents: c.cents, f: c.f, worst: Math.max(...c.cents.map(Math.abs)), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
+}
+/** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
+export function descendFine(target, opt = {}) {
+  const tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
+  for (let round = 0; round < 5; round++) {
+    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
+    const f = partialsFine(r.pts, 1, mat), cents = centsOff(f, target), worst = Math.max(...cents.map(Math.abs));
+    if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1 };
+    if (worst <= 2 * tol) break;
+    aim = target.map((t, i) => t + (r.cents[i] + 100 * (aim[i] - t) - cents[i]) / 100); q0 = r.q; mu0 = 3;
+  }
+  return best;
+}
+/** Several starts; keeps the first that converges, else the closest. Errors are from the fine mesh. */
+export function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}) {
+  let s = seed * 7919 + 13, best = null; const good = 2 * (opt.tol ?? .5), rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  const list = [null, ...seeds]; while (list.length < starts) list.push(Array.from({ length: 33 }, () => rnd()));
+  for (const [i, q0] of list.entries()) { const r = descendFine(target, { ...opt, q0 }); if (r && (!best || r.worst < best.worst)) best = { ...r, start: i }; if (best && best.worst <= good) break; }
+  return best;
+}
