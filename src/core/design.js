@@ -78,7 +78,7 @@ export function* descending(target, { base = BASE, q0 = null, mat = BRONZE, maxI
   let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
-    yield;
+    yield c;                                                             // where the search stands: the story draws it
     const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > flat * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
