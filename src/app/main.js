@@ -10,6 +10,7 @@ import { startWorker, startSynth, how } from './host.js';
 import { unpackAtlas } from '../core/atlas.js';
 import { AtlasMap, TOWNS, townName } from './map.js';
 import { rough, line, cut, effect, plan, gauge, HEIGHTS, fine, coarse, thickest } from '../core/lathe.js';
+import { Carillon } from './carillon.js';
 import { solid, stl, svgBoards, dxfBoards, zipOne, clash } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
@@ -186,11 +187,11 @@ function tell(m) {
   return `${t ? `${townName(t, p, rootName)}: ${names}.` : whole ? `${names}.` : `Near ${names}.`} ${kin(m.strange)}.${slip}${crack}`;
 }
 const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => been.has(t.join())).length} of ${TOWNS.length} places rung` : ''; };
-const TABS = { make: 'tabMake', atlas: 'tabMap', lathe: 'tabTurn' }, showTab = name => { for (const [k, t] of Object.entries(TABS)) { $(k).hidden = k !== name; $(t).setAttribute('aria-selected', String(k === name)); } document.body.classList.toggle('atlas', name === 'atlas'); document.body.classList.toggle('lathe', name === 'lathe'); if (name !== 'lathe' && S.lathe?.done) { unlathe(); shape(S.pts); } $('bend').parentElement.hidden = name === 'lathe' || !!S.lathe; if (name === 'make' && S.lathe) say('This bell is still on the lathe. Finish it there, or give it up.'); S.tab = name; wake(); };
+const TABS = { make: 'tabMake', atlas: 'tabMap', lathe: 'tabTurn', carillon: 'tabPeal' }, showTab = name => { for (const [k, t] of Object.entries(TABS)) { $(k).hidden = k !== name; $(t).setAttribute('aria-selected', String(k === name)); } document.body.classList.toggle('atlas', name === 'atlas'); document.body.classList.toggle('lathe', name === 'lathe'); document.body.classList.toggle('peal', name === 'carillon'); if (name !== 'carillon') peal.leave(); if (name !== 'lathe' && S.lathe?.done) { unlathe(); shape(S.pts); } $('bend').parentElement.hidden = name === 'lathe' || name === 'carillon' || !!S.lathe; if (name === 'make' && S.lathe) say('This bell is still on the lathe. Finish it there, or give it up.'); S.tab = name; wake(); };
 function openMap(on) {
   if (!on) stroll(false); showTab(on ? 'atlas' : 'make'); if (!on) return;
   if (!window.ATLAS_DATA) { say('The map did not arrive with this copy of the page. Try opening the file in a browser.', true); return; }
-  if (!atlas) { atlas = unpackAtlas(window.ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
+  if (!map) { atlas ??= unpackAtlas(window.ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
 }
 $('tabMake').onclick = () => openMap(false); $('tabMap').onclick = () => openMap(true);
 /** Aim for (x, y). If its bell would be bigger or smaller than the size slider allows, the main tone moves by an octave. */
@@ -280,6 +281,10 @@ $('hint').onclick = () => {
   const g = thickest(L.on), p = L.blind || g.depth * S.D < .0002 ? plan(pulls().table, c.map(v => v / CENT)) : g;
   if (p.depth < 1e-5 || p !== g && Math.max(...p.left.map(v => Math.abs(v * CENT))) > 25) { say('No cut will put all five right from here. Undo one, or cast again.', true); return; } L.hints++; setTool(p.t); say(p === g ? `Here it is thickest, ${mm(p.depth)} over the plan.` : L.blind ? `Try here, about ${mm(p.depth)}.` : `The wall is as planned or thinner. About ${mm(p.depth)} off here would even the tones out.`);
 };
+$('tabPeal').onclick = () => { stroll(false); morph = null; if (S.lathe?.holding) release(); showTab('carillon'); node?.port.postMessage({ level: 0 }); peal.enter(); };
+/** The carillon has a worker of its own, started when it first needs one. */
+let caster = null, casts = 0; const orders = new Map(), order = job => new Promise((ok, no) => { caster ??= startWorker(WORKER_MAIN, m => { const o = orders.get(m.job); if (!o) return; orders.delete(m.job); if (m.v) o[0](m.v); else o[1](new Error(m.why)); }, why => { for (const o of orders.values()) o[1](new Error(why)); orders.clear(); caster?.terminate(); caster = null; }); orders.set(++casts, [ok, no]); caster.postMessage({ ...job, job: casts }); });
+const peal = stats.peal = new Carillon({ say, audio, sound: () => ({ ctx, node }), make: order, shape: () => coarse(S.pts), guess: (x, y) => { if (!atlas && window.ATLAS_DATA) atlas = unpackAtlas(window.ATLAS_DATA); return atlas?.at(x, y)?.q ?? null; } }, window.PEAL_DATA);
 $('tabTurn').onclick = () => { stroll(false); showTab('lathe'); needles(); say(S.lathe ? 'Pick a height, then hold to cut.' : 'Here a bell is tuned after casting.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));

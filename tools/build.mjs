@@ -10,5 +10,5 @@ export function bundle(entry) {
 const at = p => new URL('../src/app/' + p, import.meta.url).pathname, plain = s => { if (/<\/script|<!--/i.test(s)) throw new Error('code would end the script tag'); return s; };
 const atlas = JSON.stringify(packAtlas(JSON.parse(readFileSync(new URL('../data/atlas/atlas.json', import.meta.url)))));
 const js = `const WORKER_MAIN = ${plain(`function (self) {\n${bundle(at('worker.js'))}\n}`)}, SYNTH_MAIN = ${plain(`function (AudioWorkletProcessor, registerProcessor, sampleRate) {\n${readFileSync(at('synth.js'), 'utf8')}\n}`)};\n${plain(bundle(at('main.js')))}`;
-const html = readFileSync(at('index.html'), 'utf8').replace('/*STYLE*/', () => readFileSync(at('style.css'), 'utf8')).replace('/*SCRIPT*/', () => js).replace('/*ATLAS*/', () => `window.ATLAS_DATA = ${atlas};`);
+const html = readFileSync(at('index.html'), 'utf8').replace('/*STYLE*/', () => readFileSync(at('style.css'), 'utf8')).replace('/*SCRIPT*/', () => js).replace('/*PEAL*/', () => `window.PEAL_DATA = ${readFileSync(new URL('../data/peal/bells.json', import.meta.url), 'utf8')};`).replace('/*ATLAS*/', () => `window.ATLAS_DATA = ${atlas};`);
 mkdirSync('dist', { recursive: true }); writeFileSync('dist/strickle.html', html); console.log(`dist/strickle.html  ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);

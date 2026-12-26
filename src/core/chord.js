@@ -34,8 +34,8 @@ export function placements(notes) {
   };
   go(0); return out.sort((a, b) => a.strain - b.strain);
 }
-/** Spells the notes of a chord by their distance from its root, so that A major seventh reads A C♯ E G♯ and not A♭. Returns midi -> name. */
-export function spellChord(root, notes) {
-  const L = 'CDEFGAB', PC = [0, 2, 4, 5, 7, 9, 11], STEP = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6], home = noteName(root), li = L.indexOf(home[0]), out = new Map();
+/** Spells the notes of a chord by their distance from its root, so that A major seventh reads A C♯ E G♯ and not A♭. `home`: the root as the user wrote it, D♭ or C♯. Returns midi -> name. */
+export function spellChord(root, notes, home = noteName(root)) {
+  const L = 'CDEFGAB', PC = [0, 2, 4, 5, 7, 9, 11], STEP = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6], li = L.indexOf(home[0]), out = new Map();
   for (const m of notes) { const d = m - root, k = ((d % 12) + 12) % 12, i = li + STEP[k], pc = PC[i % 7], a = ((m - pc + 6) % 12 + 12) % 12 - 6; out.set(m, Math.abs(a) > 1 ? noteName(m) : L[i % 7] + (a === 1 ? '♯' : a === -1 ? '♭' : '') + ((m - a - pc) / 12 - 1)); } return out;
 }
