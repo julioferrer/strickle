@@ -3,13 +3,13 @@
 // as the shape changes, so "second mode of n = 2" is a continuous label even when the mode's character changes.
 import { BellSolver, BRONZE } from './fem.js';
 import { shapeGradient } from './gradient.js';
-import { mesh, quality, NS, NT } from './profile.js';
+import { mesh, foldMargin, NS, NT } from './profile.js';
 
 const FINE = [40, 2];                                                     // converged to about 1 cent; every reported error uses it
 
 export const PARTIALS = [{ name: 'hum', n: 2, k: 0 }, { name: 'prime', n: 2, k: 1 }, { name: 'tierce', n: 3, k: 0 }, { name: 'quint', n: 3, k: 1 }, { name: 'nominal', n: 4, k: 0 }];
 export const BASE = [[.479, .0104, .0428], [.4183, .0824, .0684], [.3592, .1633, .0451], [.3185, .2551, .0328], [.2873, .3506, .0244], [.2679, .4491, .0228], [.2512, .5482, .0269], [.2443, .6483, .0345], [.1884, .7228, .0443], [.099, .7663, .0615], [0, .7731, .0668]];
-export const LIMITS = { hMin: .016, hMax: .105, minQuality: .12 };        // wall in mouth diameters: 16 mm to 105 mm at 1 m
+export const LIMITS = { hMin: .016, hMax: .105, fold: .35 };               // wall in mouth diameters: 16 mm to 105 mm at 1 m. fold: see foldMargin
 const SCALE = [.03, .03, .22];                                            // natural step for r, z, ln h
 
 const solver = new BellSolver(NS, NT);
@@ -30,7 +30,7 @@ export function partials(pts, D = 1, mat = BRONZE, vectors = false) {
 }
 
 function evaluate(q, target, mu, base, mat, jac) {
-  const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(quality(g0) > LIMITS.minQuality)) return null;
+  const pts = apply(q, base), nq = q.length, g0 = mesh(pts); if (!(foldMargin(pts) > LIMITS.fold)) return null;
   let s; try { s = partials(pts, 1, mat, jac); } catch { return null; }
   if (s.modes.some(m => !m)) return null;
   const f = s.modes.map(m => m.f), rows = [], r = [], cents = f.map((x, i) => 1200 * Math.log2(x / f[1]) - 100 * target[i]);
@@ -57,10 +57,14 @@ export function solveLinear(A, b) {                                         // C
   return x;
 }
 /** target: semitones from the prime [hum, 0, tierce, quint, nominal]. Returns { pts, cents, worst, move, iterations }. */
-export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 40, tol = .5, mu0 = 25 } = {}) {
+export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true); if (!c) return null;
-  for (; it < maxIter && Math.max(...c.cents.map(Math.abs)) > tol; it++) {
+  const MU = 1.5;                                                          // keeps pulling towards smooth and familiar once on target
+  let last = Infinity;
+  for (; it < maxIter; it++) {
+    const w = Math.max(...c.cents.map(Math.abs)); if (w <= tol && mu <= MU && c.cost > .97 * last) break;
+    last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
     c.rows.forEach((row, m) => { for (let i = 0; i < nq; i++) { const v = row[i]; if (!v) continue; b[i] -= v * c.r[m]; for (let j = 0; j <= i; j++) A[i][j] += v * row[j]; } });
     let ok = false;
@@ -69,8 +73,8 @@ export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter 
       const c2 = evaluate(q2, target, mu, base, mat, false);
       if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
     }
-    if (!ok) { if (mu < .5) break; lm = 1; }
-    mu *= .7; c = evaluate(q, target, mu, base, mat, true);
+    if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
+    mu = it < 25 || w <= tol ? Math.max(Math.min(mu, MU), mu * .7) : mu * .7; c = evaluate(q, target, mu, base, mat, true);
   }
   return { q, pts: c.pts, cents: c.cents, f: c.f, worst: Math.max(...c.cents.map(Math.abs)), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }

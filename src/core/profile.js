@@ -4,29 +4,32 @@ export const NS = 20, NT = 1;
 
 export function sample(pts, t) {                                         // t in 0..1 -> [r, z, h]
   const n = pts.length - 1, x = Math.min(t * n, n - 1e-9), i = Math.floor(x), u = x - i;
-  const a = pts[i ? i - 1 : 0], b = pts[i], c = pts[i + 1], d = pts[Math.min(n, i + 2)], o = [0, 0, 0];
+  const a = pts[i ? i - 1 : 0], b = pts[i], c = pts[i + 1], d = i + 2 <= n ? pts[i + 2] : [-b[0], b[1], b[2]], o = [0, 0, 0];   // past the axis: mirror image, so the crown is smooth
   for (let k = 0; k < 3; k++) o[k] = .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u);
   return o;
 }
 /** Structured FEM grid. Wall nodes sit on the local normal; j runs from outside to inside. */
-export function mesh(pts, D = 1, ns = NS, nt = NT) {
+export function mesh(pts, D = 1, ns = NS, nt = NT, warp = t => t) {
   const m = 2 * nt + 1, n = 2 * ns + 1, R = new Float64Array(n * m), Z = new Float64Array(n * m);
   for (let i = 0; i < n; i++) {
-    const t = i / (n - 1), [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4));
+    const t = warp(i / (n - 1)), [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4));
     let tr = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tr, tz) || 1; tr /= l; tz /= l;
-    const end = i === n - 1; if (end) { tr = -1; tz = 0; }                // meet the axis at a right angle
+    const end = i === n - 1; if (end) { tr = -1; tz = 0; }                // exact, by symmetry
     for (let j = 0; j < m; j++) { const o = h * (.5 - j / (m - 1)); R[i * m + j] = end ? 0 : D * (r + tz * o); Z[i * m + j] = D * (z - tr * o); }
   }
   return { R, Z, ns, nt };
 }
-/** Smallest corner Jacobian relative to the average. Zero or below means the wall folds over itself. */
-export function quality({ R, Z, ns, nt }) {
-  const m = 2 * nt + 1; let lo = Infinity, sum = 0, c = 0;
-  for (let i = 0; i < 2 * ns; i++) for (let j = 0; j < 2 * nt; j++) {
-    const k = i * m + j, q = [k, k + m, k + m + 1, k + 1];
-    for (let v = 0; v < 4; v++) { const o = q[v], a = q[(v + 1) % 4], b = q[(v + 3) % 4], J = (R[a] - R[o]) * (Z[b] - Z[o]) - (R[b] - R[o]) * (Z[a] - Z[o]); lo = Math.min(lo, J); sum += J; c++; }
+/** How far the wall is from folding over itself: the smallest ratio of a face's length to the mid-wall's, over short steps.
+ *  1 on a straight wall, 1 - h/(2 x bend radius) at a bend, 0 at a cusp, negative when folded. */
+export function foldMargin(pts, steps = 96) {
+  let lo = Infinity, prev = null;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, [r, z, h] = sample(pts, t), a = sample(pts, Math.max(0, t - 1e-4)), b = sample(pts, Math.min(1, t + 1e-4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-12;
+    const end = i === steps, tr = end ? -1 : (b[0] - a[0]) / l, tz = end ? 0 : (b[1] - a[1]) / l, o = h / 2, p = [r, z, r + tz * o, z - tr * o, r - tz * o, z + tr * o];
+    if (prev) { const dr = p[0] - prev[0], dz = p[1] - prev[1], q = dr * dr + dz * dz || 1e-18; lo = Math.min(lo, ((p[2] - prev[2]) * dr + (p[3] - prev[3]) * dz) / q, ((p[4] - prev[4]) * dr + (p[5] - prev[5]) * dz) / q); }
+    prev = p;
   }
-  return sum <= 0 ? -1 : lo / (sum / c);
+  return lo;
 }
 export function massOf({ R, Z, ns, nt }, rho) {                          // kg, trapezoid on the fine quads
   const m = 2 * nt + 1; let v = 0;

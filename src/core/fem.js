@@ -28,15 +28,18 @@ export function connectivity(ns, nt) {
   return out;
 }
 
-/** Element matrices K0, K1, K2 (K = K0 + n K1 + n² K2) and scalar mass, for 9 node positions. */
+/** Element matrices K0, K1, K2 (K = K0 + n K1 + n² K2) and scalar mass, for 9 node positions.
+ *  Returns the element's orientation (+1 or -1), or 0 if it is folded or reaches past the axis. */
 export function element(R, Z, mat, k0, k1, k2, ms) {
   k0.fill(0); k1.fill(0); k2.fill(0); ms.fill(0);
   const { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu);
-  const a = new Float64Array(9), b = new Float64Array(9), c = new Float64Array(9);
+  const a = new Float64Array(9), b = new Float64Array(9), c = new Float64Array(9); let side = 0;
   for (const s of SHAPE) {
     let r = 0, ra = 0, rb = 0, za = 0, zb = 0;
     for (let i = 0; i < 9; i++) { r += s.N[i] * R[i]; ra += s.A[i] * R[i]; rb += s.B[i] * R[i]; za += s.A[i] * Z[i]; zb += s.B[i] * Z[i]; }
-    const J = ra * zb - rb * za, w = Math.abs(J) * r * s.w;
+    const J = ra * zb - rb * za, w = Math.abs(J) * r * s.w, sg = Math.sign(J);
+    if (!(r > 0) || !sg || (side && sg !== side)) return 0;
+    side = sg;
     for (let i = 0; i < 9; i++) { a[i] = (s.A[i] * zb - s.B[i] * za) / J; b[i] = (s.B[i] * ra - s.A[i] * rb) / J; c[i] = s.N[i] / r; }
     for (let i = 0; i < 9; i++) {
       const ai = a[i], bi = b[i], ci = c[i], u = 81 * i;               // row block offset: 3i*27
@@ -55,6 +58,7 @@ export function element(R, Z, mat, k0, k1, k2, ms) {
       }
     }
   }
+  return side;
 }
 
 /** Reusable workspace for one grid size. */
@@ -71,10 +75,12 @@ export class BellSolver {
   /** Assemble for node positions R, Z (metres). `clamp` lists node ids held fixed. Nodes on the axis are made regular. */
   assemble(R, Z, mat, clamp = []) {
     const { conn, bw, K0, K1, K2, M, k0, k1, k2, ms } = this, rr = new Float64Array(9), zz = new Float64Array(9);
-    K0.fill(0); K1.fill(0); K2.fill(0); M.fill(0);
+    K0.fill(0); K1.fill(0); K2.fill(0); M.fill(0); let side = 0;
     for (let e = 0; e < conn.length; e += 9) {
       for (let i = 0; i < 9; i++) { rr[i] = R[conn[e + i]]; zz[i] = Z[conn[e + i]]; }
-      element(rr, zz, mat, k0, k1, k2, ms);
+      const o = element(rr, zz, mat, k0, k1, k2, ms);
+      if (!o || (side && o !== side)) throw new Error('shape cannot be solved (wall folds over itself)');
+      side = o;
       for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
         const I = 3 * conn[e + i], J = 3 * conn[e + j];
         if (J > I) continue;

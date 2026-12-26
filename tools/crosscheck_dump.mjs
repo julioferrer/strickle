@@ -1,8 +1,8 @@
-// Writes the traced Taylor bell's grid and our frequencies for tools/crosscheck3d.py
-import { readFileSync, writeFileSync } from 'node:fs';
-import { BellSolver, gridFromSurfaces } from '../src/core/fem.js';
-const T = JSON.parse(readFileSync(new URL('../data/validation/perrin-profile.json', import.meta.url))), mat = { E: 103e9, nu: .38, rho: 8850 };
-// stop 4 stations short of the axis: a small central hole avoids degenerate wedge elements in 3D. Same shape in both solvers.
-const cut = a => a.slice(0, -4).map(p => [p[0] / 100, p[1] / 100]), g = gridFromSurfaces(cut(T.inner), cut(T.outer), 1), s = new BellSolver(g.ns, 1); s.assemble(g.R, g.Z, mat);
-const f = {}; for (const n of [2, 3, 4, 6]) f[n] = s.modes(n, 4, { shiftHz: 300, steps: 40, vectors: false }).map(m => m.f);
-writeFileSync(process.argv[2], JSON.stringify({ mat, ns: g.ns, nt: 1, R: [...g.R], Z: [...g.Z], f }));
+// For tools/crosscheck3d.py. Writes our reported frequencies for a bell and a DIFFERENT cross-section grid of the same spline:
+// finer, unevenly spaced, crown included. usage: crosscheck_dump.mjs out.json "chord or 5 semitones" [ns3 nt3]
+import { writeFileSync } from 'node:fs'; import { BellSolver, BRONZE } from '../src/core/fem.js'; import { mesh } from '../src/core/profile.js'; import { design } from '../src/core/design.js'; import { chordTarget } from '../src/core/chord.js';
+const [, , out, spec, ns3 = 56, nt3 = 2] = process.argv, nums = spec.trim().split(/\s+/).map(Number), target = nums.length === 5 && nums.every(Number.isFinite) ? nums : chordTarget(spec).target;
+const r = design(target, { starts: 8 }), g = mesh(r.pts, 1, 40, 2), s = new BellSolver(40, 2); s.assemble(g.R, g.Z, BRONZE);
+const f = {}; for (const n of [0, 1, 2, 3, 4, 5, 6, 8]) f[n] = s.modes(n, 4, { steps: 50 }).map(m => { let v = 0, a = 0; for (let i = 0; i < m.x.length; i += 3) { v += m.x[i + 1] ** 2; a += m.x[i] ** 2 + m.x[i + 1] ** 2 + m.x[i + 2] ** 2; } return { f: m.f, twist: n === 0 && v / a > .5 }; });
+const warp = t => t + .055 * Math.sin(2 * Math.PI * t), h = mesh(r.pts, 1, +ns3, +nt3, warp);
+writeFileSync(out, JSON.stringify({ spec, mat: BRONZE, ns: h.ns, nt: h.nt, R: [...h.R], Z: [...h.Z], f }));
