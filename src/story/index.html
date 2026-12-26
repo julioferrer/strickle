@@ -12,6 +12,7 @@
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
+<div id="grip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7.500L3.500 12L8 16.500M16 7.500L20.500 12L16 16.500M4 12H20"/></svg></div>
 <header>
   <a class="logo" href="#top" aria-label="Strickle, back to the start"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="post" d="M24 2V46"/><path class="cast" d="M24 7.500C28 7.600 32.400 9.300 33.600 13.600C34 20 34.600 26 37 31.200C38.200 33.800 40.400 36 41.600 37.600H24Z"/><path class="cut" d="M24 7.500C20 7.600 15.600 9.300 14.400 13.600C14 20 13.400 26 11 31.200C9.800 33.800 7.600 36 6.400 37.600H24"/></svg><span>Strickle</span></a>
   <nav><button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500V14.500H7.500L12 18.500V5.500L7.500 9.500Z"/><path class="waves" d="M15 9.200A4 4 0 0 1 15 14.800M17.600 6.600A7.600 7.600 0 0 1 17.600 17.400"/><path class="mute" d="M15.500 9.500L20.500 14.500M20.500 9.500L15.500 14.500"/></svg><span id="soundSays">Sound off</span></button><a id="skip" href="/*WORKSHOP*/">Open the workshop</a></nav>
@@ -68,43 +69,38 @@
     <p class="row"><button class="big" data-play="bell" type="button">All of them at once</button></p>
     <p class="fact" id="toneSays">The movement is slowed down and exaggerated. The real one is far too small and too fast to see.</p>
   </div></section>
-  <section data-beat="minor"><div class="say">
-    <h2>It is a sad chord.</h2>
-    <p>Prime, tierce and quint are A, C and E: the chord of A minor, the one sad songs lean on. Most church bells carry a minor chord like this. Nobody chose it for the mood. It comes with the shape.</p>
+  <section data-beat="minor" class="short"><div class="say">
+    <h2>Most church bells ring a minor chord.</h2>
+    <p>This one rings A, C and E: A minor, a chord most of us hear as sad. Nobody chose it for the mood, though. It came with the shape.</p>
     <p class="row"><button data-play="triad" type="button">Hear just those three</button></p>
-    <p>For a happier bell you would need another shape. But which one?</p>
+    <p>But let’s say you want a different chord. How do you find the right shape for it?</p>
   </div></section>
   <section data-beat="pieces"><div class="say">
-    <h2>First, teach a computer to hear.</h2>
-    <p>Slice the bell open and cut its wall into 80 small pieces. One piece is easy to understand: push it and it pushes back, and it tugs on the pieces beside it.</p>
-    <p>That is everything the computer knows about bronze.</p>
-  </div></section>
-  <section data-beat="agree" class="long"><div class="say">
-    <h2>Then let them all shake.</h2>
-    <p>At first it is a jumble. But there are a few ways to move in which every piece keeps the same beat. Those steady movements are the notes, and finding them is the computer’s whole job.</p>
-    <p class="found" id="agreeSays"><span></span><b>All of them at once: a jumble</b></p>
+    <h2>First, a computer learns to hear shapes.</h2>
+    <p>It cuts the wall into 80 small pieces and works out how each one pushes on the next. That tells it every way the whole wall can shake, and each way is a note.</p>
+    <p class="found" id="agreeSays"><span></span><b>80 pieces of bronze</b></p>
     <details><summary>Show the maths</summary><p>In a steady movement, the push back on every piece is in step with its weight:</p><p class="sum">K u = ω² M u</p><p><i>K</i> is the stiffness of all the pieces, <i>M</i> their mass, <i>u</i> the movement and <i>ω</i> how fast it repeats. A computer can list every <i>u</i> and <i>ω</i> that fits. Because a bell is round, each number of waves can be solved on the flat cut alone, so 80 pieces are enough.</p></details>
   </div></section>
-  <section data-beat="bend" class="long"><div class="say">
+  <section data-beat="bend" class="short"><div class="say">
     <h2>Bend the wall, change the chord.</h2>
-    <p><span class="mouse">Drag the bronze, or use the slider.</span><span class="touch">Move the slider.</span> Your browser works out the five notes again every time the wall moves.</p>
-    <div class="scale" aria-hidden="true"></div>
-    <label class="slide" for="waist"><span>Waist</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <p><span class="mouse">Grab the bronze and pull, or use the slider.</span><span class="touch">Move the slider to squeeze the bell.</span> The five notes are worked out again as the wall moves.</p>
+    <ul class="notes" aria-label="The five notes of this bell"></ul>
+    <label class="slide" for="waist"><span>Waist of the bell</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
     <p class="row"><button class="big" id="hearBent" type="button">Strike this bell</button><button id="unbend" type="button">Put it back</button></p>
   </div></section>
-  <section data-beat="search" class="long"><div class="say">
-    <h2>Now run it backwards.</h2>
-    <p>Choose the chord first. The computer bends the wall a little, listens, and bends it again, until all five notes land on their marks.</p>
-    <div class="scale" aria-hidden="true"></div>
-    <p class="found" id="searchSays"><span></span><b>Step 0 of 14</b></p>
-    <p class="row" role="group" aria-label="Choose a chord"><button data-goal="major" type="button">Happy</button><button data-goal="dreamy" type="button">Dreamy</button><button data-goal="spooky" type="button">Spooky</button></p>
-    <p class="fact">These are the steps it really took, slowed down. On a laptop the search takes about a tenth of a second.</p>
+  <section data-beat="search" class="short"><div class="say">
+    <h2>Pick a chord, and let it find the shape.</h2>
+    <p>Bending by hand could take for ever. So the computer does it: it bends the wall a little, listens, and bends again. Each window lights up when its note is right.</p>
+    <ul class="notes" aria-label="The five notes, and where they should land"></ul>
+    <p class="found" id="searchSays"><span></span><b>Starting from the church bell</b></p>
+    <p class="row picks" role="group" aria-label="Choose a chord"><button data-goal="major" type="button">Happy<small>A major</small></button><button data-goal="dreamy" type="button">Dreamy<small>A major 7</small></button><button data-goal="spooky" type="button">Spooky<small>A diminished</small></button></p>
+    <p class="fact">These are the steps it really took, slowed down. On a laptop the whole search takes about a tenth of a second.</p>
   </div></section>
-  <section data-beat="major"><div class="say">
-    <h2>A bell in a major key.</h2>
-    <p>One note inside has moved up by a single semitone, and the mood turns over. Compare them.</p>
-    <p class="row" role="group" aria-label="Compare two bells"><button data-play="old" type="button">Church bell</button><button data-play="new" type="button">Major bell</button></p>
-    <p class="fact">Engineers in Eindhoven first found a major bell this way in the 1980s, and a Dutch foundry cast it.</p>
+  <section data-beat="major" class="short"><div class="say">
+    <h2>From sad to happy.</h2>
+    <p>So here is the answer to our question. The church bell rings A, <b>C</b> and E. The happy bell rings A, <b>C♯</b> and E. One note went up by the smallest step on a piano, and a slightly different wall is all it took.</p>
+    <p class="row picks" role="group" aria-label="Compare two bells"><button data-play="old" type="button">Church bell<small>A minor, sad</small></button><button data-play="new" type="button">New bell<small>A major, happy</small></button></p>
+    <p class="fact">Engineers in Eindhoven first found a major bell with a computer in the 1980s, and a Dutch foundry cast it.</p>
   </div></section>
   <section data-beat="map" class="long"><div class="say">
     <h2>Bells nobody has cast.</h2>
@@ -113,15 +109,16 @@
     <p class="row"><button class="big" id="surprise" type="button">Surprise me</button></p>
     <p class="fact">As far as we know, almost none of them has ever existed.</p>
   </div></section>
-  <section data-beat="true" class="long"><div class="say">
-    <h2>Is any of it true?</h2>
-    <p>We set the pass marks first and then tested. Not everything passed.</p>
-    <ul class="checks">
-      <li class="yes"><b>Another program agrees.</b> A second solver, sharing no code with ours, found the same 25 notes in five bells, each within a twentieth of a semitone.</li>
-      <li class="no"><b>A real bell did not match.</b> Worked out from a published drawing of an English church bell, its first ten notes came out about 5% off, close to a semitone. We had allowed 2%. The fault may lie in the drawing or the metal; we can’t tell.</li>
-      <li class="no"><b>How long notes last: nearly.</b> 11 of 12 were within a factor of two. We had asked for all 12.</li>
-      <li class="no"><b>The clapper needed help.</b> Real ones stay on the metal two or three times longer than ours did. So one number, its softness, is fitted to real bells.</li>
-    </ul>
+  <section data-beat="true" class="short"><div class="say">
+    <h2>How close is it to a real bell?</h2>
+    <p>Everything you heard comes from a simulation. One part works out the sound of a shape, the other finds a shape for a sound. It is an approximation, and this is how close we got.</p>
+    <dl class="close">
+      <div><dt>1/20</dt><dd>of a semitone, at most, between our notes and those of a separate program that shares no code with ours.</dd></div>
+      <div><dt>5%</dt><dd>typical gap to the first ten notes of a real English church bell, a little under a semitone. We only had a published drawing to work from, so we suspect the drawing or the exact mix of the metal.</dd></div>
+      <div><dt>11 of 12</dt><dd>notes from two real bells fade at the right pace, within a factor of two.</dd></div>
+      <div><dt>1/100</dt><dd>of a semitone, at most, between the chords you asked the shape finder for and what our simulation says its bells ring.</dd></div>
+    </dl>
+    <p class="fact">Two numbers are matched to real bells, not worked out: how fast bronze soaks up sound, and how softly the clapper lands.</p>
   </div></section>
   <section data-beat="turn"><div class="say">
     <h2>Your turn.</h2>

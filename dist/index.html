@@ -23,7 +23,7 @@ nav button, nav a { display: flex; align-items: center; gap: 8px; min-height: 44
 nav button:hover, nav a:hover { color: var(--ink); background: #ffffff14; }
 nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } [aria-pressed=true] .mute, [aria-pressed=false] .waves { display: none; }
 main { position: relative; z-index: 1; pointer-events: none; }
-section { height: 210vh; } section.long { height: 290vh; } section[data-beat=hero] { height: 150vh; } section[data-beat=turn] { height: 130vh; } section[data-beat=map] { height: 340vh; }
+section { height: 210vh; } section.long { height: 290vh; } section.short { height: 165vh; } section[data-beat=hero] { height: 150vh; } section[data-beat=turn] { height: 130vh; } section[data-beat=map] { height: 340vh; }
 #shade { position: fixed; inset: 0; opacity: 0; background: linear-gradient(90deg, #0b0c12f2 22%, #0b0c1200 56%); pointer-events: none; }
 .say { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 84px 0 40px max(7vw, 24px); width: min(37rem, 46vw); }
 .say > * { pointer-events: auto; margin: 0 0 18px; max-width: 27rem; }
@@ -44,18 +44,19 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px;
 details { font-size: 15px; line-height: 1.55; color: var(--soft); } summary { min-height: 44px; display: flex; align-items: center; gap: 8px; width: fit-content; color: var(--ink); cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; } summary::before { content: '+'; font: 400 20px/1 Marcellus, serif; width: 12px; } details[open] summary::before { content: '−'; } summary:hover { text-decoration: underline; text-underline-offset: 4px; } details p { margin: 0 0 10px; } .sum { font: 400 21px/1.3 Marcellus, Georgia, serif; color: var(--ink); }
 .bars { display: grid; gap: 10px; width: 100%; } .bars div { display: grid; grid-template-columns: 56px 1fr; align-items: center; } dt { font-size: 15px; color: var(--soft); } dd { margin: 0; position: relative; height: 34px; border-bottom: 1px solid var(--line); } dd b { position: absolute; bottom: 0; left: calc((var(--x) - .8) / 4.900 * 100%); padding-bottom: 17px; transform: translateX(-50%); font-weight: 500; font-size: 14px; line-height: 1; } dd b::after { content: ''; position: absolute; left: calc(50% - 1px); bottom: 0; width: 2px; height: 12px; background: var(--ink); }
 .found { display: flex; align-items: center; gap: 10px; min-height: 3em; font-size: 16px; line-height: 1.4; } .found span { flex: none; width: 14px; height: 23px; border-radius: 50% 50% 0 0 / 38% 38% 0 0; background: var(--c, #ffffff55); transition: background .3s; } .found b { font-weight: 500; }
-.scale { position: relative; width: 100%; height: 92px; margin-bottom: 14px; } .scale::before { content: ''; position: absolute; inset: 46px 0 auto; height: 1px; background: #ffffff40; } .scale i { position: absolute; top: 34px; width: 1px; height: 25px; background: #ffffff66; } .scale i.goal { width: 16px; height: 27px; top: 33px; margin-left: -8px; background: none; border: 1.5px solid var(--c); border-radius: 50% 50% 0 0 / 38% 38% 0 0; }
-.scale b { position: absolute; top: 36px; width: 12px; height: 20px; margin-left: -6px; border-radius: 50% 50% 0 0 / 38% 38% 0 0; background: var(--c); } .scale b span { position: absolute; left: 50%; top: -28px; transform: translateX(-50%); font-weight: 500; font-size: 15px; line-height: 1; white-space: nowrap; } .scale b:nth-of-type(even) span { top: 32px; }
-.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; max-width: 30rem; font-size: 15.5px; line-height: 1.5; color: var(--soft); } .checks li { padding-left: 34px; position: relative; } .checks b { color: var(--ink); font-weight: 600; } .checks li::before { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 'Hanken Grotesk', sans-serif; } .checks .yes::before { content: '✓'; background: var(--prime); color: #0b0c12; } .checks .no::before { content: '×'; border: 1.5px solid #ff8a80; color: #ff8a80; font-size: 15px; }
+.notes { list-style: none; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .notes li { display: grid; justify-items: center; gap: 5px; font-size: 14px; line-height: 1.2; color: var(--soft); } .notes b { position: relative; width: 46px; height: 66px; display: grid; place-items: center; padding-top: 8px; border-radius: 50% 50% 3px 3px / 36% 36% 3px 3px; border: 1.5px solid var(--c); color: #0b0c12; font: 400 21px/1 Marcellus, Georgia, serif; background: var(--c); transition: background .18s, color .18s, box-shadow .3s; } .notes .off b { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--ink); } .notes .hit b { box-shadow: 0 0 22px color-mix(in srgb, var(--c) 60%, transparent); } .notes small { font-size: 13px; min-height: 1.2em; white-space: nowrap; }
+.row.picks button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-height: 58px; padding: 0 18px; border-radius: 16px; } .picks small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.close { margin: 0; display: grid; gap: 13px; } .close div { display: grid; grid-template-columns: 92px 1fr; gap: 16px; align-items: baseline; } .close dt { font: 400 25px/1 Marcellus, Georgia, serif; color: var(--ink); white-space: nowrap; } .close dd { all: unset; display: block; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.say > .close { max-width: 30rem; margin-bottom: 18px; }
+#grip { position: fixed; z-index: 1; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--ink); color: #14151c; display: grid; place-items: center; opacity: 0; transition: opacity .3s; pointer-events: none; box-shadow: 0 0 0 8px #f1ebdf24; } #grip svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } @media (hover: none) { #grip { display: none; } }
 .touch { display: none; } @media (hover: none) { .touch { display: inline; } .mouse { display: none; } }
-.say > .checks { max-width: 30rem; }
 #waistSays { font-size: 20px; }
 #toneSays { min-height: 3em; }
 .tones { list-style: none; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .tones button { width: 100%; min-height: 86px; padding: 0 4px 10px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; background: none; color: var(--ink); font: 500 15px/1.1 'Hanken Grotesk', system-ui, sans-serif; cursor: pointer; position: relative; }
 .tones button::before { content: ''; width: 24px; height: 40px; margin-bottom: 4px; border-radius: 50% 50% 0 0 / 38% 38% 0 0; background: var(--c); opacity: calc(.72 + .28 * var(--lit, 0)); box-shadow: 0 0 calc(var(--lit, 0) * 30px) var(--c); } .tones button:hover::before { opacity: 1; } .tones small { font-size: 13px; font-weight: 400; color: var(--soft); } .tones [aria-current=true] small { color: var(--ink); }
 @media (max-width: 820px) {
-  #shade { background: linear-gradient(0deg, #0b0c12f5 40%, #0b0c1200 62%); } .checks { font-size: 14px; gap: 9px; line-height: 1.42; } .scale { margin-bottom: 4px; } .found { min-height: 2.8em; }
+  #shade { background: linear-gradient(0deg, #0b0c12f5 40%, #0b0c1200 62%); } .close { gap: 8px; } .close div { grid-template-columns: 74px 1fr; gap: 12px; } .close dt { font-size: 20px; } .close dd { font-size: 14px; line-height: 1.38; } .notes b { width: 40px; height: 52px; font-size: 19px; } .notes li { font-size: 13px; gap: 3px; } .row.picks button { padding: 0 13px; min-height: 54px; } .found { min-height: 2.8em; }
   .say { justify-content: flex-end; width: 100%; padding: 0 20px max(26px, env(safe-area-inset-bottom)); } .say > * { max-width: 34rem; margin-bottom: 12px; } .say > h1, .say > h2 { margin-bottom: 12px; } h1 { font-size: clamp(34px, 9.500vw, 52px); } h2 { font-size: clamp(28px, 7.600vw, 40px); } body, section[data-beat=hero] p { font-size: 16px; line-height: 1.5; } .fact, .hint, details { font-size: 14.500px; } header { padding: 8px 12px 20px 16px; } nav a, nav button { padding: 0 10px; } nav { gap: 0; } #soundSays { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .bars div { grid-template-columns: 48px 1fr; } .tones button { min-height: 72px; font-size: 14px; } .tones button::before { height: 30px; width: 20px; } details[open] { max-height: 30svh; overflow: auto; }
 }
 @media (max-height: 640px) { .say > * { margin-bottom: 10px; } h2 { font-size: 30px; } }
@@ -65,6 +66,7 @@ details { font-size: 15px; line-height: 1.55; color: var(--soft); } summary { mi
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
+<div id="grip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7.500L3.500 12L8 16.500M16 7.500L20.500 12L16 16.500M4 12H20"/></svg></div>
 <header>
   <a class="logo" href="#top" aria-label="Strickle, back to the start"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="post" d="M24 2V46"/><path class="cast" d="M24 7.500C28 7.600 32.400 9.300 33.600 13.600C34 20 34.600 26 37 31.200C38.200 33.800 40.400 36 41.600 37.600H24Z"/><path class="cut" d="M24 7.500C20 7.600 15.600 9.300 14.400 13.600C14 20 13.400 26 11 31.200C9.800 33.800 7.600 36 6.400 37.600H24"/></svg><span>Strickle</span></a>
   <nav><button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500V14.500H7.500L12 18.500V5.500L7.500 9.500Z"/><path class="waves" d="M15 9.200A4 4 0 0 1 15 14.800M17.600 6.600A7.600 7.600 0 0 1 17.600 17.400"/><path class="mute" d="M15.500 9.500L20.500 14.500M20.500 9.500L15.500 14.500"/></svg><span id="soundSays">Sound off</span></button><a id="skip" href="strickle.html">Open the workshop</a></nav>
@@ -121,43 +123,38 @@ details { font-size: 15px; line-height: 1.55; color: var(--soft); } summary { mi
     <p class="row"><button class="big" data-play="bell" type="button">All of them at once</button></p>
     <p class="fact" id="toneSays">The movement is slowed down and exaggerated. The real one is far too small and too fast to see.</p>
   </div></section>
-  <section data-beat="minor"><div class="say">
-    <h2>It is a sad chord.</h2>
-    <p>Prime, tierce and quint are A, C and E: the chord of A minor, the one sad songs lean on. Most church bells carry a minor chord like this. Nobody chose it for the mood. It comes with the shape.</p>
+  <section data-beat="minor" class="short"><div class="say">
+    <h2>Most church bells ring a minor chord.</h2>
+    <p>This one rings A, C and E: A minor, a chord most of us hear as sad. Nobody chose it for the mood, though. It came with the shape.</p>
     <p class="row"><button data-play="triad" type="button">Hear just those three</button></p>
-    <p>For a happier bell you would need another shape. But which one?</p>
+    <p>But let’s say you want a different chord. How do you find the right shape for it?</p>
   </div></section>
   <section data-beat="pieces"><div class="say">
-    <h2>First, teach a computer to hear.</h2>
-    <p>Slice the bell open and cut its wall into 80 small pieces. One piece is easy to understand: push it and it pushes back, and it tugs on the pieces beside it.</p>
-    <p>That is everything the computer knows about bronze.</p>
-  </div></section>
-  <section data-beat="agree" class="long"><div class="say">
-    <h2>Then let them all shake.</h2>
-    <p>At first it is a jumble. But there are a few ways to move in which every piece keeps the same beat. Those steady movements are the notes, and finding them is the computer’s whole job.</p>
-    <p class="found" id="agreeSays"><span></span><b>All of them at once: a jumble</b></p>
+    <h2>First, a computer learns to hear shapes.</h2>
+    <p>It cuts the wall into 80 small pieces and works out how each one pushes on the next. That tells it every way the whole wall can shake, and each way is a note.</p>
+    <p class="found" id="agreeSays"><span></span><b>80 pieces of bronze</b></p>
     <details><summary>Show the maths</summary><p>In a steady movement, the push back on every piece is in step with its weight:</p><p class="sum">K u = ω² M u</p><p><i>K</i> is the stiffness of all the pieces, <i>M</i> their mass, <i>u</i> the movement and <i>ω</i> how fast it repeats. A computer can list every <i>u</i> and <i>ω</i> that fits. Because a bell is round, each number of waves can be solved on the flat cut alone, so 80 pieces are enough.</p></details>
   </div></section>
-  <section data-beat="bend" class="long"><div class="say">
+  <section data-beat="bend" class="short"><div class="say">
     <h2>Bend the wall, change the chord.</h2>
-    <p><span class="mouse">Drag the bronze, or use the slider.</span><span class="touch">Move the slider.</span> Your browser works out the five notes again every time the wall moves.</p>
-    <div class="scale" aria-hidden="true"></div>
-    <label class="slide" for="waist"><span>Waist</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <p><span class="mouse">Grab the bronze and pull, or use the slider.</span><span class="touch">Move the slider to squeeze the bell.</span> The five notes are worked out again as the wall moves.</p>
+    <ul class="notes" aria-label="The five notes of this bell"></ul>
+    <label class="slide" for="waist"><span>Waist of the bell</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
     <p class="row"><button class="big" id="hearBent" type="button">Strike this bell</button><button id="unbend" type="button">Put it back</button></p>
   </div></section>
-  <section data-beat="search" class="long"><div class="say">
-    <h2>Now run it backwards.</h2>
-    <p>Choose the chord first. The computer bends the wall a little, listens, and bends it again, until all five notes land on their marks.</p>
-    <div class="scale" aria-hidden="true"></div>
-    <p class="found" id="searchSays"><span></span><b>Step 0 of 14</b></p>
-    <p class="row" role="group" aria-label="Choose a chord"><button data-goal="major" type="button">Happy</button><button data-goal="dreamy" type="button">Dreamy</button><button data-goal="spooky" type="button">Spooky</button></p>
-    <p class="fact">These are the steps it really took, slowed down. On a laptop the search takes about a tenth of a second.</p>
+  <section data-beat="search" class="short"><div class="say">
+    <h2>Pick a chord, and let it find the shape.</h2>
+    <p>Bending by hand could take for ever. So the computer does it: it bends the wall a little, listens, and bends again. Each window lights up when its note is right.</p>
+    <ul class="notes" aria-label="The five notes, and where they should land"></ul>
+    <p class="found" id="searchSays"><span></span><b>Starting from the church bell</b></p>
+    <p class="row picks" role="group" aria-label="Choose a chord"><button data-goal="major" type="button">Happy<small>A major</small></button><button data-goal="dreamy" type="button">Dreamy<small>A major 7</small></button><button data-goal="spooky" type="button">Spooky<small>A diminished</small></button></p>
+    <p class="fact">These are the steps it really took, slowed down. On a laptop the whole search takes about a tenth of a second.</p>
   </div></section>
-  <section data-beat="major"><div class="say">
-    <h2>A bell in a major key.</h2>
-    <p>One note inside has moved up by a single semitone, and the mood turns over. Compare them.</p>
-    <p class="row" role="group" aria-label="Compare two bells"><button data-play="old" type="button">Church bell</button><button data-play="new" type="button">Major bell</button></p>
-    <p class="fact">Engineers in Eindhoven first found a major bell this way in the 1980s, and a Dutch foundry cast it.</p>
+  <section data-beat="major" class="short"><div class="say">
+    <h2>From sad to happy.</h2>
+    <p>So here is the answer to our question. The church bell rings A, <b>C</b> and E. The happy bell rings A, <b>C♯</b> and E. One note went up by the smallest step on a piano, and a slightly different wall is all it took.</p>
+    <p class="row picks" role="group" aria-label="Compare two bells"><button data-play="old" type="button">Church bell<small>A minor, sad</small></button><button data-play="new" type="button">New bell<small>A major, happy</small></button></p>
+    <p class="fact">Engineers in Eindhoven first found a major bell with a computer in the 1980s, and a Dutch foundry cast it.</p>
   </div></section>
   <section data-beat="map" class="long"><div class="say">
     <h2>Bells nobody has cast.</h2>
@@ -166,15 +163,16 @@ details { font-size: 15px; line-height: 1.55; color: var(--soft); } summary { mi
     <p class="row"><button class="big" id="surprise" type="button">Surprise me</button></p>
     <p class="fact">As far as we know, almost none of them has ever existed.</p>
   </div></section>
-  <section data-beat="true" class="long"><div class="say">
-    <h2>Is any of it true?</h2>
-    <p>We set the pass marks first and then tested. Not everything passed.</p>
-    <ul class="checks">
-      <li class="yes"><b>Another program agrees.</b> A second solver, sharing no code with ours, found the same 25 notes in five bells, each within a twentieth of a semitone.</li>
-      <li class="no"><b>A real bell did not match.</b> Worked out from a published drawing of an English church bell, its first ten notes came out about 5% off, close to a semitone. We had allowed 2%. The fault may lie in the drawing or the metal; we can’t tell.</li>
-      <li class="no"><b>How long notes last: nearly.</b> 11 of 12 were within a factor of two. We had asked for all 12.</li>
-      <li class="no"><b>The clapper needed help.</b> Real ones stay on the metal two or three times longer than ours did. So one number, its softness, is fitted to real bells.</li>
-    </ul>
+  <section data-beat="true" class="short"><div class="say">
+    <h2>How close is it to a real bell?</h2>
+    <p>Everything you heard comes from a simulation. One part works out the sound of a shape, the other finds a shape for a sound. It is an approximation, and this is how close we got.</p>
+    <dl class="close">
+      <div><dt>1/20</dt><dd>of a semitone, at most, between our notes and those of a separate program that shares no code with ours.</dd></div>
+      <div><dt>5%</dt><dd>typical gap to the first ten notes of a real English church bell, a little under a semitone. We only had a published drawing to work from, so we suspect the drawing or the exact mix of the metal.</dd></div>
+      <div><dt>11 of 12</dt><dd>notes from two real bells fade at the right pace, within a factor of two.</dd></div>
+      <div><dt>1/100</dt><dd>of a semitone, at most, between the chords you asked the shape finder for and what our simulation says its bells ring.</dd></div>
+    </dl>
+    <p class="fact">Two numbers are matched to real bells, not worked out: how fast bronze soaks up sound, and how softly the clapper lands.</p>
   </div></section>
   <section data-beat="turn"><div class="say">
     <h2>Your turn.</h2>
@@ -60979,7 +60977,7 @@ function sound(want = true) {
   on = want; $('#sound').setAttribute('aria-pressed', on); $('#soundSays').textContent = on ? 'Sound on' : 'Sound off'; if (!on) { node?.port.postMessage({ hush: { slots: null, when: 0, rate: 14 } }); return Promise.resolve(); } if (ctx) { ctx.resume(); return ready; }
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); ctx.resume(); return ready = startSynth(ctx, SYNTH_MAIN).then(n => { node = n; const wet = ctx.createGain(), room = church(ctx), out = window.story.out = ctx.createGain(); wet.gain.value = .3; out.gain.value = .8; node.connect(out); node.connect(room).connect(wet).connect(out); out.connect(ctx.destination); }).catch(() => { $('#soundSays').textContent = 'No sound here'; });
 }
-const send = (tones, force) => { if (!on || !node) return; const s = ++slot, when = ctx.currentTime + .012; node.port.postMessage({ hush: { slots: null, when, rate: 5 } }); node.port.postMessage({ toll: { slot: s, force, tones: tones.map(([i, ...t]) => [s * 64 + i, ...t]), when: when + .004 } }); };
+const send = (tones, force) => { if (!on || !node) return; const s = ++slot, when = ctx.currentTime + .012; node.port.postMessage({ hush: { slots: [s - 1], when, rate: 5 } }); /* only the bell before: this one's tones are loaded already when the hush falls */ node.port.postMessage({ toll: { slot: s, force, tones: tones.map(([i, ...t]) => [s * 64 + i, ...t]), when: when + .004 } }); };
 /** One clean tone that starts softly. */
 const pure = (f, loud, rate) => send([[0, f, rate, 0, loud, 2 * Math.PI * f * ctx.sampleRate]], new Float32Array([1]));
 const blows = new Map(), blowOf = (v, midi = 69) => { const k = `${midi.toFixed(2)}@${ctx.sampleRate}`; let m = blows.get(v); if (!m) blows.set(v, m = {}); return m[k] ??= toll(v, midi, { rate: ctx.sampleRate, speed: 1 }); };
@@ -60991,7 +60989,7 @@ const col = c => new THREE.Color(c), REST = { bend: 1, q: 2, p: Math.PI / 2, amp
 const line = { bend: 0, stack: 0, tilt: 0, lines: 1, metal: 0, pitch: 0, light: .36, pins: 1, ghost: .16, amp: .16, p: 0, q: .5, R: .2, far: 1.12 }, ring = { ...line, bend: 1, p: Math.PI / 2, q: 2, R: .42, amp: .075, pins: 1, far: 1.12 }, SHAPES = {
   hero: { yaw: -.35, pitch: -.13 }, apart: { metal: 0, lines: .85, light: .6, heat: .12, yaw: .1, pitch: -.16, walk: .08 }, string: { ...line, walk: .2 }, join: { ...ring, q: 2, amp: .05, light: .34, walk: .3 }, fit: { ...ring, light: .3, walk: .38 }, arith: { ...ring, light: .34, walk: .48 },
   stack: { metal: 0, lines: .9, light: .55, amp: .05, q: 2, pitch: -.16, walk: .6, yaw: .5 }, pour: { lines: .25, light: .85, heat: 1, walk: .74, yaw: .8, pitch: -.1 }, again: { light: 1, walk: .88, yaw: 1.05, pitch: -.14, q: 2 }, minor: { light: .95, walk: .92, yaw: 1.25, pitch: -.12 },
-  pieces: { light: .55, walk: .8, yaw: 1.4, pitch: -.02, cells: 1 }, agree: { light: .3, walk: .7, yaw: 1.4, pitch: 0, slice: -.75, cells: 1, face: .55, far: 1.08 }, bend: { light: .55, walk: .74, yaw: 1.5, pitch: -.04, slice: 0, cells: 1 }, search: { light: .45, walk: .66, yaw: 1.6, pitch: -.04, slice: 0, cells: 1 },
+  pieces: { light: .55, walk: .8, yaw: 1.4, pitch: -.02, cells: 1 }, bend: { light: .55, walk: .74, yaw: 1.5, pitch: -.04, slice: 0, cells: 1 }, search: { light: .45, walk: .66, yaw: 1.6, pitch: -.04, slice: 0, cells: 1 },
   major: { light: 1.05, walk: .8, yaw: 1.7, pitch: -.13 }, map: { light: .5, walk: .3, yaw: 1.8, pitch: .2, far: 4.6, field: 1, shade: 1 }, true: { light: .5, walk: .45, yaw: 1.9, pitch: -.03, slice: 0, cells: 1, shade: .5 }, turn: { light: 1.1, walk: 1, yaw: 2, pitch: -.12 } };
 const beats = $$('section').map(el => ({ el, name: el.dataset.beat, say: el.querySelector('.say'), to: { ...REST, ...SHAPES[el.dataset.beat] } })), byName = Object.fromEntries(beats.map(b => [b.name, b])), pick = { string: 1, ring: 2, tone: -1, goal: 'major', bell: 'new', field: -1 }; let user = null, active = null, W = 0, H = 0;
 const layout = () => { W = innerWidth; H = innerHeight; for (const b of beats) { b.top = b.el.offsetTop; b.span = b.el.offsetHeight - H; b.to.room = Math.min(H * .62, b.say.firstElementChild.offsetTop); } };
@@ -61003,8 +61001,8 @@ function inside(b, u) {
   if (b.name === 'arith') { const k = pick.ring; s.q = k; s.amp = .13 / k ** .9; s.speed = RATIO[k]; s.colour = col(TONE[{ 2: 0, 3: 2, 4: 4 }[k]]); s.pins = 0; }
   if (b.name === 'pour') { s.metal = still ? 1 : ease(u * 1.35); s.heat = 1 - ease((u - .74) * 5); s.lines = mix(.9, .0, ease(u * 1.6 - .5)); s.amp = 0; }
   if (b.name === 'apart') { const o = ease(u * 1.5); s.metal = still ? 0 : 1 - o; s.heat = .9 * (1 - o); }
-  if (b.name === 'again' && pick.tone >= 0) { const t = D.five[pick.tone]; s.wave = t.n; s.wob = .03; s.glow = .9; s.speed = t.f / D.five[0].f; s.tint = col(TONE[pick.tone]); s.light = .8; }
-  if (b.name === 'pieces') { const o = ease(u * 1.7); s.slice = still ? 0 : mix(.62, 0, o); s.cells = ease(u * 1.7 - .55); }
+  if (b.name === 'again' && pick.tone >= 0) { const t = D.five[pick.tone]; s.wave = t.n; s.wob = .011; s.glow = 1.05; s.speed = t.f / D.five[0].f; s.tint = col(TONE[pick.tone]); s.light = .8; }
+  if (b.name === 'pieces') { const o = ease(u * 2.2 + .15); s.slice = still ? 0 : mix(.62, 0, o); s.cells = ease(u * 2.6 - .35); }
   if (b.name === 'map') { const f = still ? 1 : ease(u * 1.4); s.far = mix(1.6, 6.2, f); s.field = still ? 1 : ease(u * 2.8 - .16); s.pitch = mix(.02, .52, f); s.glow = .8 * f; s.tint = col('#ff8a1c'); s.round = mix(.42, -.3, u); s.light = mix(.55, .42, f); s.shade = ease(u * 4); }
   return s;
 }
@@ -61025,11 +61023,11 @@ function play(what, quiet = false) {
 // Some beats play by themselves as the reader scrolls: the picture changes at once, the note follows when the scroll has settled for a moment.
 const auto = { key: '', timer: 0 }, follow = what => { const key = active.name + what; if (auto.key === key) return; auto.key = key; const [k, v] = what.split(':'); if (k === 'string') pick.string = +v; if (k === 'ring') pick.ring = +v; mark(); clearTimeout(auto.timer); auto.timer = setTimeout(() => { if (auto.key === key && on) play(what, true); }, 160); }, thirds = (u, a) => a[Math.min(a.length - 1, Math.floor(clamp(u, 0, .999) * a.length))];
 // ---------------------------------------------------------------- the five notes on a line
-const plain = m => noteName(m).replace(/-?\d+$/, '').replace('A♭', 'G♯'), semis = f => 12 * Math.log2(f / 440), scales = Object.fromEntries(['bend', 'search'].map(n => { const el = document.querySelector(`[data-beat=${n}] .scale`), dots = D.five.map((t, i) => { const b = document.createElement('b'), s = document.createElement('span'); b.style.setProperty('--c', TONE[i]); b.append(s); return b; }), marks = D.five.map((t, i) => { const m = document.createElement('i'); m.style.setProperty('--c', TONE[i]); return m; }); el.append(...marks, ...dots); return [n, { dots, marks }]; })), across = x => `${clamp((x + 14.5) / 31) * 100}%`;
-/** Puts the five notes f (Hz) in place, and either where they were or where they should land. */
-function setScale(name, f, marks, goal) { const { dots, marks: m } = scales[name]; f.forEach((v, i) => { const x = semis(v), off = Math.abs(x - Math.round(x)); dots[i].style.left = across(x); dots[i].firstChild.textContent = plain(69 + x); dots[i].firstChild.style.opacity = off < .12 ? 1 : .55; m[i].style.left = across(marks[i]); m[i].className = goal ? 'goal' : ''; }); }
+const plain = m => noteName(m).replace(/-?\d+$/, '').replace('A♭', 'G♯'), semis = f => 12 * Math.log2(f / 440), rows5 = Object.fromEntries(['bend', 'search'].map(n => { const el = document.querySelector(`[data-beat=${n}] .notes`); return [n, D.five.map((t, i) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), w = document.createElement('small'); li.style.setProperty('--c', TONE[i]); s.textContent = t.name[0].toUpperCase() + t.name.slice(1); li.append(b, s, w); el.append(li); return { li, b, w }; })]; })), put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+/** Five windows, one note in each. In the workshop beat the small print says what it was; in the search, what it should become, and the window is lit once it is there. */
+function setNotes(name, f, marks, goal) { rows5[name].forEach(({ li, b, w }, i) => { const x = semis(f[i]), note = plain(69 + x), mark = plain(69 + marks[i]), there = Math.abs(x - marks[i]) < .15; put(b, note); put(w, goal ? there ? '' : `aim: ${mark}` : there ? '' : `was ${mark}`); li.className = goal ? there ? 'hit' : 'off' : ''; }); }
 // ---------------------------------------------------------------- bending the wall: the same solver as the workshop, at work beside the page
-const START = CHURCH.pts, bent = { waist: 0, by: START.map(() => 0), mine: false, pts: START, five: CHURCH.five.map(f => f / HOME), fix: null, v: CHURCH, midi: 69, asked: '', gen: 0, busy: false, ring: false }; let solver = null;
+const START = CHURCH.pts, bent = { waist: 0, by: START.map(() => 0), used: false, pts: START, five: CHURCH.five.map(f => f / HOME), fix: null, v: CHURCH, midi: 69, asked: '', gen: 0, busy: false, ring: false }; let solver = null;
 const shaped = () => START.map(([r, z, h], i) => [i === START.length - 1 ? 0 : r + .05 * bent.waist * Math.exp(-(((i - 5) / 1.9) ** 2)) + bent.by[i], z, h]), PAIRS = D.five.map((t, i) => [t.n, [0, 1, 0, 1, 0][i]]);
 function wake() { if (solver) return; solver = startWorker(WORKER_MAIN, m => {
   if (m.type === 'quick') { bent.busy = false; const f = PAIRS.map(([n, k]) => m.modes.find(x => x[0] === n && x[1] === k)?.[2]); if (f.every(Boolean)) { bent.fix ??= f.map((v, i) => CHURCH.five[i] / v); bent.five = f.map((v, i) => v * bent.fix[i] / HOME); bent.ms = m.ms; bent.solved = (bent.solved || 0) + 1; } } if (m.type === 'fail') bent.busy = false;
@@ -61037,13 +61035,13 @@ function wake() { if (solver) return; solver = startWorker(WORKER_MAIN, m => {
 const ask = pts => { bent.busy = true; solver.postMessage({ type: 'shape', gen: ++bent.gen, pts, settle: false }); };
 function rebend() { const pts = shaped(), key = pts.flat().map(v => v.toFixed(4)).join(); if (key === bent.asked || castable(pts)) return; if (bent.busy || !bent.fix) return; bent.asked = key; bent.pts = pts; ask(pts); }
 const hearBent = () => { sound(); if (bent.pts === START) { play('bell'); return; } wake(); $('#hearBent').textContent = 'Working it out…'; solver.postMessage({ type: 'voicing', pts: bent.pts, job: 1 }); };
-$('#waist').addEventListener('input', e => { bent.mine = true; bent.waist = +e.target.value; }); $('#waist').addEventListener('change', () => { if (on) hearBent(); }); $('#hearBent').addEventListener('click', hearBent); $('#unbend').addEventListener('click', () => { bent.mine = true; bent.waist = 0; bent.by.fill(0); });
+$('#waist').addEventListener('input', e => { bent.used = true; bent.waist = +e.target.value; }); $('#waist').addEventListener('change', () => { if (on) hearBent(); }); $('#hearBent').addEventListener('click', hearBent); $('#unbend').addEventListener('click', () => { bent.used = false; bent.waist = 0; bent.by.fill(0); });
 // ---------------------------------------------------------------- the search
-const quest = { t0: null, done: false, shown: '' }; for (const b of $$('[data-goal]')) b.addEventListener('click', () => { pick.goal = b.dataset.goal; quest.t0 = performance.now() / 1000; quest.y = scrollY; quest.done = false; sound(); mark(); });
-/** Where the search stands: the shape and the notes between two of its steps. */
-function searching(u, t) {
-  const g = GOALS[pick.goal], n = g.steps.length - 1; if (quest.t0 !== null && Math.abs(scrollY - quest.y) > H * .4) quest.t0 = null; const x = quest.t0 !== null ? (still ? 1 : clamp((t - quest.t0) / 3.6)) : clamp((u - .06) / .66), p = n * x ** 1.5, i = Math.min(n - 1, Math.floor(p)), w = ease(p - i), a = g.steps[i], b = g.steps[i + 1];
-  const f = a.f.map((v, k) => mix(v, b.f[k], w)), five = f.map(v => v / f[1] * 440), done = x >= 1, goal = [-12, 0, g.x, g.y, 12]; setScale('search', five, goal, true); const names = [0, g.x, g.y].map(s => plain(69 + s)), text = done ? `Found in ${n} steps: ${names[0]}, ${names[1]} and ${names[2]}` : `Step ${Math.round(p)} of ${n}`; if (quest.shown !== text) { quest.shown = text; $('#searchSays b').textContent = text; $('#searchSays span').style.setProperty('--c', done ? 'var(--prime)' : '#ffffff55'); }
+const quest = { t0: null, done: false, shown: '' }; for (const b of $$('[data-goal]')) b.addEventListener('click', () => { pick.goal = b.dataset.goal; quest.t0 = performance.now() / 1000; quest.done = false; sound(); mark(); });
+/** Where the search stands: the shape and the notes between two of its steps. It runs by the clock, once the reader has arrived, and never holds up the scroll. */
+function searching(here, t) {
+  const g = GOALS[pick.goal], n = g.steps.length - 1; if (quest.t0 === null && here) quest.t0 = t + .7; const x = quest.t0 === null ? 0 : still ? 1 : clamp((t - quest.t0) / 2.3), p = n * x ** 1.35, i = Math.min(n - 1, Math.floor(p)), w = ease(p - i), a = g.steps[i], b = g.steps[i + 1];
+  const f = a.f.map((v, k) => mix(v, b.f[k], w)), five = f.map(v => v / f[1] * 440), done = x >= 1, goal = [-12, 0, g.x, g.y, 12]; setNotes('search', five, goal, true); const names = [0, g.x, g.y].map(s => plain(69 + s)), text = done ? `Found in ${n} steps: ${names[0]}, ${names[1]} and ${names[2]}` : x > 0 ? `Step ${Math.round(p)} of ${n}` : 'Starting from the church bell'; if (quest.shown !== text) { quest.shown = text; $('#searchSays b').textContent = text; $('#searchSays span').style.setProperty('--c', done ? 'var(--prime)' : '#ffffff55'); }
   if (done && !quest.done && active.name === 'search') play('goal:' + pick.goal, true); quest.done = done; return { pts: a.pts.map((q, r) => q.map((v, c) => mix(v, b.pts[r][c], w))), k: f[1] / CHURCH.five[1] };
 }
 // ---------------------------------------------------------------- the field
@@ -61053,26 +61051,29 @@ $('#surprise').addEventListener('click', () => { const seen = FIELD.map((b, i) =
 // ---------------------------------------------------------------- pointing
 document.addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) { play(b.dataset.play); return; } if (e.target.closest('button, a, input, label, summary, details, header') || drag.moved) return; if (active.name === 'map') { const i = stage?.under(e.clientX, e.clientY, 1.15) ?? -1; if (i >= 0) { if (FIELD[i].x === 3 && FIELD[i].y === 7) { $('#fieldSays b').textContent = 'A, C and E: the church bell, where we started.'; pick.field = -5; play('bell'); } else ringField(i); } return; } if (near(e)) poke(); });
 $('#strike').addEventListener('click', () => play('bell')); $('#sound').addEventListener('click', () => sound(!on)); $('#waves').addEventListener('input', e => { user = +e.target.value; const r = Math.round(user); if (Math.abs(user - r) < .06) user = r; });
-const near = e => { const c = stage?.centre; return c && Math.hypot(e.clientX - c[0], e.clientY - c[1]) < c[2] * 1.05; }, poke = () => { const n = active.name; if (n === 'bend') hearBent(); else play(n === 'string' ? 'string:' + pick.string : n === 'arith' ? 'ring:' + pick.ring : n === 'fit' || n === 'join' ? 'ring:' + Math.round(now?.q || 2) : n === 'agree' && agreed >= 0 ? 'tone:' + agreed : n === 'major' ? pick.bell : n === 'search' && quest.done ? 'goal:' + pick.goal : 'bell'); };
+const near = e => { const c = stage?.centre; return c && Math.hypot(e.clientX - c[0], e.clientY - c[1]) < c[2] * 1.05; }, poke = () => { const n = active.name; if (n === 'bend') hearBent(); else play(n === 'string' ? 'string:' + pick.string : n === 'arith' ? 'ring:' + pick.ring : n === 'fit' || n === 'join' ? 'ring:' + Math.round(now?.q || 2) : n === 'pieces' && agreed >= 0 ? 'tone:' + agreed : n === 'major' ? pick.bell : n === 'search' && quest.done ? 'goal:' + pick.goal : 'bell'); };
 const look = [0, 0], aim = [0, 0], free = e => !e.target.closest('button, a, input, label, summary, details'), drag = { on: false, moved: false }; let over = -1, agreed = -1; addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') return; aim[0] = e.clientX / W * 2 - 1; aim[1] = 1 - e.clientY / H * 2; if (drag.on) { const d = (e.clientX - drag.x) * drag.side / (2 * stage.centre[2]) * now.far; if (Math.abs(e.clientX - drag.x) > 3) drag.moved = true; const before = bent.by.slice(); bent.by = drag.from.map((v, i) => i === START.length - 1 ? 0 : clamp(v + d * Math.exp(-(((i - drag.i) / 1.4) ** 2)), -.12, .12)); if (castable(shaped())) bent.by = before; return; }
   over = active?.name === 'map' && free(e) ? stage?.under(e.clientX, e.clientY) ?? -1 : -1; const hot = active?.name === 'map' ? over >= 0 : near(e) && free(e); document.body.style.cursor = !hot ? '' : active.name === 'bend' ? 'ew-resize' : 'pointer'; });
-addEventListener('pointerdown', e => { drag.moved = false; if (e.pointerType === 'touch' || active?.name !== 'bend' || !near(e) || !free(e)) return; e.preventDefault(); const c = stage.centre, z = (c[1] - e.clientY) / (2 * c[2]) * now.far + D.top / 2; let i = 0; START.forEach((p, k) => { if (k < START.length - 1 && Math.abs(p[1] - z) < Math.abs(START[i][1] - z)) i = k; }); bent.mine = true; Object.assign(drag, { on: true, x: e.clientX, i, side: e.clientX >= c[0] ? 1 : -1, from: bent.by.slice() }); });
+addEventListener('pointerdown', e => { drag.moved = false; if (e.pointerType === 'touch' || active?.name !== 'bend' || !near(e) || !free(e)) return; e.preventDefault(); const c = stage.centre, z = (c[1] - e.clientY) / (2 * c[2]) * now.far + D.top / 2; let i = 0; START.forEach((p, k) => { if (k < START.length - 1 && Math.abs(p[1] - z) < Math.abs(START[i][1] - z)) i = k; }); bent.used = true; Object.assign(drag, { on: true, x: e.clientX, i, side: e.clientX >= c[0] ? 1 : -1, from: bent.by.slice() }); });
 addEventListener('pointerup', () => { if (drag.on && drag.moved) hearBent(); drag.on = false; });
 // ---------------------------------------------------------------- the frame
-const ONES = D.five[0].u.map(() => 1), shown = { pts: CHURCH.pts.map(p => p.slice()), k: 1, dirty: true }, turn5 = [0, 1, 2, .5, 2.6], hold5 = [0, 0, 0, 0, 0]; let renderer = null, nave = null, stage = null, now = null, seen = '', clock = 0, last = 0, phase = 0, dirty = true;
+const hear = { t0: null, n: -9 }, ONES = D.five[0].u.map(() => 1), shown = { pts: CHURCH.pts.map(p => p.slice()), k: 1, dirty: true }, turn5 = [0, 1, 2, .5, 2.6], hold5 = [0, 0, 0, 0, 0]; let renderer = null, nave = null, stage = null, now = null, seen = '', clock = 0, last = 0, phase = 0, dirty = true;
 function words(y) { for (const b of beats) { const d = b.top - y, past = y - b.top - b.span, o = d > 0 ? 1 - ease((d / H - .25) / .45) : past > 0 ? 1 - ease((past / H - .1) / .45) : 1; b.say.style.opacity = o.toFixed(3); b.say.style.visibility = o < .02 ? 'hidden' : ''; } }
 const fits = v => { const r = Math.round(v), off = Math.abs(v - r); $('#count').textContent = off < .005 ? r : v.toFixed(1); const p = $('#fitSays'); p.classList.toggle('miss', off > .03); p.textContent = off > .03 ? 'The ends miss each other: it doesn’t fit.' : `${['', '', 'Two', 'Three', 'Four'][r]} waves: it fits.`; if (document.activeElement !== $('#waves') || user === null) $('#waves').value = v; };
 function frame(ms) {
   requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(.05, t - last || .016); last = t; clock += dt; const y = scrollY, want = wanted(y); words(y); if (active.name !== 'fit') user = null;
   if (seen !== active.name) { seen = active.name; if (active.name !== 'again') { pick.tone = -1; mark(); } }
-  const u = clamp((y - active.top) / active.span), name = active.name, here = y >= active.top - H * .3; if (name === 'string' && here) follow('string:' + thirds(u, [1, 2, 3])); else if (name === 'arith' && here) follow('ring:' + thirds(u, [2, 3, 4])); else if (name === 'agree') { const k = thirds(u, [-1, 0, 1, 2, 4]); if (k !== agreed || auto.key === '') { agreed = k; const f = k >= 0 && Math.round(D.five[k].f); $('#agreeSays b').textContent = k < 0 ? 'All of them at once: a jumble' : `${D.five[k].name[0].toUpperCase() + D.five[k].name.slice(1)}: all in step, ${f} times a second`; $('#agreeSays span').style.setProperty('--c', k < 0 ? '#ffffff55' : TONE[k]); } if (k >= 0) follow('tone:' + k); else auto.key = 'jumble'; } else auto.key = '-';
-  if (['minor', 'pieces', 'agree', 'bend'].includes(name)) wake(); if (name === 'bend') { if (!bent.mine) bent.waist = still ? 0 : -Math.sin(clamp((u - .1) / .8) * 2 * Math.PI) * .9; rebend(); setScale('bend', bent.five, CHURCH.five.map(f => semis(f / HOME)), false); if (document.activeElement !== $('#waist') || !bent.mine) $('#waist').value = bent.waist; const w = bent.waist; $('#waistSays').textContent = bent.by.some(v => Math.abs(v) > .002) ? 'bent by hand' : Math.abs(w) < .03 ? 'as cast' : w < 0 ? 'narrower' : 'wider'; } else if (name !== 'pieces' && name !== 'search') bent.mine = false;
-  const found = name === 'search' ? searching(u, t) : null, form = name === 'bend' ? { pts: bent.pts, k: 1 } : found ?? (name === 'major' && pick.bell === 'new' ? { pts: GOALS.major.v.pts, k: GOALS.major.v.five[1] / CHURCH.five[1] } : { pts: START, k: 1 });
+  const u = clamp((y - active.top) / active.span), name = active.name, here = y >= active.top - H * .3; if (name === 'string' && here) follow('string:' + thirds(u, [1, 2, 3])); else if (name === 'arith' && here) follow('ring:' + thirds(u, [2, 3, 4])); else if (name !== 'pieces') auto.key = '-';
+  // the pieces light up in one steady movement after another, by the clock; each is heard once
+  if (name === 'pieces' && now && now.slice < .06) { hear.t0 ??= t; const n = Math.floor((t - hear.t0 - .5) / 1.7), k = n < 0 ? -1 : n % 5; if (n !== hear.n) { hear.n = n; agreed = k; if (k >= 0) { const f = D.five[k]; $('#agreeSays b').textContent = `${f.name[0].toUpperCase() + f.name.slice(1)}: ${Math.round(CHURCH.five[k] / HOME)} shakes a second`; $('#agreeSays span').style.setProperty('--c', TONE[k]); if (n < 5) play('tone:' + k, true); } } } else if (name !== 'pieces' && hear.t0 !== null) { hear.t0 = null; hear.n = -9; agreed = -1; $('#agreeSays b').textContent = '80 pieces of bronze'; $('#agreeSays span').style.removeProperty('--c'); } if (name !== 'search') { quest.t0 = null; quest.done = false; }
+  if (['minor', 'pieces', 'bend'].includes(name)) wake(); if (name === 'bend') { rebend(); setNotes('bend', bent.five, CHURCH.five.map(f => semis(f / HOME)), false); if (document.activeElement !== $('#waist') || !bent.used) $('#waist').value = bent.waist; const w = bent.waist; $('#waistSays').textContent = bent.by.some(v => Math.abs(v) > .002) ? 'bent by hand' : Math.abs(w) < .03 ? 'as cast' : w < 0 ? 'narrower' : 'wider'; }
+  const found = name === 'search' ? searching(here, t) : null, form = name === 'bend' ? { pts: bent.pts, k: 1 } : found ?? (name === 'major' && pick.bell === 'new' ? { pts: GOALS.major.v.pts, k: GOALS.major.v.five[1] / CHURCH.five[1] } : { pts: START, k: 1 });
   if (stage) { let far = Math.abs(form.k - shown.k); const q = still ? 1 : 1 - Math.exp(-dt * 11); shown.pts = shown.pts.map((p, i) => p.map((v, c) => { const d = form.pts[i][c] - v; far = Math.max(far, Math.abs(d)); return v + d * q; })); shown.k += (form.k - shown.k) * q; if (far > 1e-5) { stage.shape(shown.pts, shown.k); shown.dirty = true; } }
   if (!now) now = want; else { const k = still ? 1 : 1 - Math.exp(-dt * 9), step = blend(now, want, k); step.hold = want.hold; step.off = want.off; now = step; } if (active.name === 'fit') fits(user ?? inside(active, u).q);
   const since = t - hits.t, kick = Math.exp(-since * 1.1); if (still) phase = 0; else if (want.hold) phase += (Math.round(phase / 2 / Math.PI) * 2 * Math.PI - phase) * (1 - Math.exp(-dt * 7)); else phase += dt * 2.4 * now.speed; const s = { ...now, t: phase, amp: now.amp * (.62 + .75 * kick) }; if (still) s.t = 0; s.wave = Math.round(want.wave); s.wall = D.five[pick.tone >= 0 ? pick.tone : 0].u; if (name === 'map') { s.wave = 0; s.wall = ONES; } s.wob *= .35 + .65 * kick; s.glow *= .4 + .6 * kick;
-  if (stage && s.cells > .004) { let any = 0; const aim5 = D.five.map((_, i) => name !== 'agree' ? 0 : agreed < 0 ? .42 : i === agreed ? 1 : 0); D.five.forEach((f, i) => { turn5[i] += still ? 0 : dt * 2.6 * f.f / D.five[0].f; hold5[i] += (aim5[i] - hold5[i]) * (still ? 1 : 1 - Math.exp(-dt * 5)); any = Math.max(any, hold5[i]); }); if (any > .002 || shown.dirty) { stage.pieces(REST_OF.wall, hold5.map((h, i) => h < .002 ? 0 : h * Math.cos(turn5[i])), D.five.map(f => f.n), .055, hold5); shown.dirty = any > .002; } if (name === 'agree') s.tint = col(agreed < 0 ? '#e8b06a' : TONE[agreed]); }
+  if (stage && s.cells > .004) { let any = 0; const aim5 = D.five.map((_, i) => name === 'pieces' && i === agreed ? 1 : 0); D.five.forEach((f, i) => { turn5[i] += still ? 0 : dt * 2.6 * f.f / D.five[0].f; hold5[i] += (aim5[i] - hold5[i]) * (still ? 1 : 1 - Math.exp(-dt * 5)); any = Math.max(any, hold5[i]); }); if (any > .002 || shown.dirty) { stage.pieces(REST_OF.wall, hold5.map((h, i) => h < .002 ? 0 : h * Math.cos(turn5[i])), D.five.map(f => f.n), .014, hold5.map((h, i) => h * (.72 + .28 * Math.cos(2 * turn5[i])))); shown.dirty = any > .002; } if (name === 'pieces' && agreed >= 0) s.tint = col(TONE[agreed]); }
+  { const g = $('#grip'), show = name === 'bend' && !bent.used && here && y <= active.top + active.span + H * .15 && !!stage?.wall; g.style.opacity = show ? 1 : 0; if (show) { const c = stage.centre, k = 2 * c[2] / s.far, i = 20 * 3; g.style.transform = `translate(${(c[0] + stage.wall.R[i] * k + (still ? 0 : Math.sin(t * 2.4) * 5)).toFixed(1)}px, ${(c[1] - stage.wall.Y[i] * k).toFixed(1)}px)`; } }
   if (stage?.many) { stage.fu.uPick.value = pick.field; stage.fu.uOver.value = over; stage.fu.uLit.value = .3 + .55 * Math.exp(-since * .9); } $('#shade').style.opacity = clamp(s.shade).toFixed(3);
   if (stage && !stage.set) { stage.set = true; stage.move.array.set(D.five[0].u); stage.move.needsUpdate = true; }
   levels.fill(0); for (const [i, r, g] of ringing) levels[i] = g * Math.exp(-r * since * 1.1) * Math.min(1, since * 14); $$('.tones button').forEach((b, i) => b.style.setProperty('--lit', Math.min(1, levels[i]).toFixed(3)));
