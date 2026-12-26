@@ -2,7 +2,7 @@
 // worklet at all. So: try a blob, then a data URL, and if both are refused run the same code inside the page, a little less smoothly.
 const src = main => `(${main})(self)`, forms = [s => URL.createObjectURL(new Blob([s], { type: 'text/javascript' })), s => 'data:text/javascript;charset=utf-8,' + encodeURIComponent(s)];
 /** Does a worker from this address start and answer? A refusal can come as an exception, an error event, or silence. */
-const answers = url => new Promise(done => { let w; try { w = new Worker(url); } catch { done(false); return; } const end = ok => { clearTimeout(t); w.onmessage = w.onerror = null; w.terminate(); done(ok); }, t = setTimeout(() => end(false), 4000); w.onmessage = () => end(true); w.onerror = e => { e.preventDefault?.(); end(false); }; w.postMessage({ type: 'ping' }); });
+const answers = url => new Promise(done => { let w; try { w = new Worker(url); } catch { done(false); return; } const end = ok => { clearTimeout(t); w.onmessage = w.onerror = null; w.terminate(); done(ok); }, t = setTimeout(() => end(false), 1500); w.onmessage = () => end(true); w.onerror = e => { e.preventDefault?.(); end(false); }; w.postMessage({ type: 'ping' }); });
 let found = null;
 export const how = { worker: '...', sound: '...' };
 const find = main => found ??= (async () => { for (const [i, form] of forms.entries()) { let url; try { url = form(src(main)); } catch { continue; } if (await answers(url)) { how.worker = ['blob', 'data'][i]; return url; } } how.worker = 'page'; return null; })();
@@ -19,7 +19,7 @@ const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 /** The synthesiser as an audio node with a .port, on the audio thread if allowed, else computed in the page in blocks. */
 export async function startSynth(ctx, main) {
   const text = `(${main})(AudioWorkletProcessor, registerProcessor, sampleRate)`;
-  if (ctx.audioWorklet) for (const i of [1, 0]) try { await within(ctx.audioWorklet.addModule(forms[i](text)), 3000); const n = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); how.sound = ['blob', 'data'][i]; return n; } catch { /* next */ }
+  if (ctx.audioWorklet) for (const i of [1, 0]) try { await within(ctx.audioWorklet.addModule(forms[i](text)), 1500); const n = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); how.sound = ['blob', 'data'][i]; return n; } catch { /* next */ }
   let Kind; main(class { constructor() { this.port = { postMessage() {} }; } }, (_, c) => { Kind = c; }, ctx.sampleRate); const bell = new Kind(), n = ctx.createScriptProcessor(1024, 1, 2); n.onaudioprocess = e => bell.process([], [[e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)]]);
   how.sound = 'page'; const box = { postMessage: d => bell.port.onmessage({ data: d }) }; try { Object.defineProperty(n, 'port', { value: box }); } catch { n.port = box; } return n;
 }

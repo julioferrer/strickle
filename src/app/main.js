@@ -59,7 +59,7 @@ function onFull(m) {
   const sol = { grid: m.grid, modes, quick, bow: soundBow(S.pts), gen: m.gen }, spot = strikeShape(m.grid, modes, sol.bow), h = strike(modes, spot.phi, { ...clapperFor(1), clapper: { ...IRON, E: IRON.E * Math.max(S.soft, .1) }, bellRadius: Math.max(spot.r, .3), mat: BRONZE, rigid: rigidCompliance(m.grid, BRONZE.rho, spot), dt: 5e-6 });
   modes.forEach((o, i) => { o.bound = Math.hypot(h.a[i], h.b[i]) * o.f * o.big * aWeight(o.f / S.D); }); sol.play = [...modes].sort((a, b) => b.bound - a.bound).slice(0, 44); sol.playing = new Set(sol.play.map(o => key(o.n, o.k))); const first = !S.sol; S.sol = sol;
   jobs = sol.play.map(o => ({ type: 'rad', gen: m.gen, id: key(o.n, o.k), grid: m.grid, mode: o.raw })); pending = jobs.length; stats.fullMs = m.ms; for (const w of pool) if (w.idle) feed(w);
-  tune(); cards(); facts(); if (first) stats.ready = performance.now(); if (S.after) { const f = S.after; S.after = null; f(); }
+  tune(); cards(); facts(); if (first) { stats.ready = performance.now(); if (/^Starting/.test($('say').textContent)) say('Tap the bell to ring it. Drag the cut wall to reshape it.'); } if (S.after) { const f = S.after; S.after = null; f(); }
 }
 function onRad(m) { const o = S.sol?.gen === m.gen && S.sol.modes.find(o => key(o.n, o.k) === m.id); if (!o) return; o.gain = m.gain; o.rad = m.rad; for (const r of [ringing.get(m.id)]) if (r) { const now = performance.now(); r.q = amp(m.id, now); r.t = now; r.rate = scaled(o).rate; } if (--pending % 6 === 0) { tune(); if (!pending) { stats.settled = performance.now(); sung(); } } }
 
@@ -175,7 +175,8 @@ const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => b
 function openMap(on) {
   if (!on) stroll(false);
   $('atlas').hidden = !on; $('make').hidden = on; $('tabMap').setAttribute('aria-selected', String(on)); $('tabMake').setAttribute('aria-selected', String(!on)); document.body.classList.toggle('atlas', on); if (!on) return;
-  if (!atlas) { atlas = unpackAtlas(ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
+  if (!window.ATLAS_DATA) { say('The map did not arrive with this copy of the page. Try opening the file in a browser.', true); return; }
+  if (!atlas) { atlas = unpackAtlas(window.ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
 }
 $('tabMake').onclick = () => openMap(false); $('tabMap').onclick = () => openMap(true);
 function travel(x, y) {                                                    // aim for (x, y), or the last bell on the way there

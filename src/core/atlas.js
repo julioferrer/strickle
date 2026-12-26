@@ -27,18 +27,22 @@ export function openAtlas(d) {
   const on = (x, y) => { const a = Math.min(x, y), b = Math.max(x, y); return a >= x0 && a <= x1 && b >= y0 && b <= y1; };
   return { ...d, patches, good, at, crack, on, X: i => x0 + i * step, Y: j => y0 + j * step };
 }
-const PER = 37, cap = v => Math.max(-32000, Math.min(32000, Math.round(v)));   // q x 33, hum and nominal error, strangeness, prime
-const put = (a, o, c) => { c[0].forEach((v, k) => { a[o + k] = Math.round(v * 1500); }); a[o + 33] = cap(c[1][0] * 10); a[o + 34] = cap(c[1][4] * 10); a[o + 35] = cap(c[3] * 5000); a[o + 36] = Math.round(c[4] * 20); };
-const get = (a, o) => [Array.from(a.subarray(o, o + 33), v => v / 1500), [a[o + 33] / 10, 0, 0, 0, a[o + 34] / 10], 0, a[o + 35] / 5000, a[o + 36] / 20];
-/** Pack for the page: 16-bit numbers as text. Unsolved cells keep only a reason code. */
-export function packAtlas(d) {
-  const extra = Object.entries(d.patches ?? {}), all = d.cells.map(c => c && c[2] <= d.ok ? c : -1 - why(c)); for (const [, p] of extra) all.push(...p.nodes.map(o => cellOf(o) ?? -1));
-  const a = new Int16Array(all.length * PER); all.forEach((c, i) => { if (typeof c === 'number') a[i * PER + 36] = c; else put(a, i * PER, c); }); const { x0, x1, y0, y1, step, nx, ny, ok } = d, b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-  return { x0, x1, y0, y1, step, nx, ny, ok, fine: extra.map(([id, p]) => [+id, p.n, p.bad]), data: btoa(s) };
+// Packing for the page. Each bell is 37 whole numbers, written as the difference from what its neighbours suggest: mostly one byte each, a third of plain 16-bit numbers.
+const UNIT = [...Array(33).fill(300), 5, 5, 1000, 20], ints = c => [...c[0], c[1][0], c[1][4], c[3], c[4]].map((v, k) => Math.round(v * UNIT[k])), real = a => { const v = a.map((x, k) => x / UNIT[k]); return [v.slice(0, 33), [v[33], 0, 0, 0, v[34]], 0, v[35], v[36]]; }, NONE = Array(37).fill(0);
+/** Walks every bell of the map in a fixed order, patches after the grid. `visit(place, guess)` returns the bell's numbers or null; packing and unpacking make the same guesses. */
+function walk(nx, ny, fine, visit) {
+  const grid = [], at = (i, j) => i < 0 || j < 0 ? null : grid[i + j * nx]; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const l = at(i - 1, j), u = at(i, j - 1), d = l && u && at(i - 1, j - 1); grid.push(visit({ id: i + j * nx }, d ? l.map((v, k) => v + u[k] - d[k]) : l ?? u ?? NONE)); }
+  return { grid, nodes: fine.map(([id, n], p) => { const C = [grid[id], grid[id + 1], grid[id + nx], grid[id + nx + 1]], dg = !C[1], m = n + 1; return Array.from({ length: m * m }, (_, k) => { const i = k % m, j = (k - i) / m; if (i % n === 0 && j % n === 0) return C[(i ? 1 : 0) + (j ? 2 : 0)]; const w = corners(i / n, dg ? Math.max(i, j) / n : j / n, dg); return visit({ p, k }, NONE.map((_, q) => Math.round(C.reduce((s, c, e) => c ? s + w[e] * c[q] : s, 0)))); }); }) };
 }
-export function unpackAtlas(p) {
-  const b = Uint8Array.from(atob(p.data), c => c.charCodeAt(0)), a = new Int16Array(b.buffer), why = [], patches = {}, read = i => a[i * PER + 36] <= 0 ? null : get(a, i * PER), N = p.nx * p.ny, cells = Array.from({ length: N }, (_, i) => { const c = read(i); if (!c) why[i] = -1 - a[i * PER + 36]; return c; });
-  let k = N; for (const [id, n, bad] of p.fine ?? []) patches[id] = { n, bad, nodes: Array.from({ length: (n + 1) ** 2 }, () => { const c = read(k++); return c && [c[0], c[1][0], c[1][4], c[3], c[4]]; }) }; return { ...openAtlas({ ...p, data: null, fine: null, cells, patches }), why };
+export function packAtlas(d) {
+  const { x0, x1, y0, y1, step, nx, ny, ok } = d, P = Object.entries(d.patches ?? {}), fine = P.map(([id, p]) => [+id, p.n, p.bad]), out = [], why = [], put = v => { let u = v < 0 ? -2 * v - 1 : 2 * v; while (u > 127) { out.push(u & 127 | 128); u = Math.floor(u / 128); } out.push(u); };
+  walk(nx, ny, fine, ({ id, p, k }, guess) => { const c = p === undefined ? d.cells[id] : cellOf(P[p][1].nodes[k]); if (!c || c[2] > ok) { out.push(0); if (p === undefined && d.cells[id]) why.push([id, stopped(c)]); return null; } out.push(1); const a = ints(c); a.forEach((v, q) => put(v - guess[q])); return a; });
+  let s = ''; for (const b of out) s += String.fromCharCode(b); return { x0, x1, y0, y1, step, nx, ny, ok, fine, why, data: btoa(s) };
+}
+export function unpackAtlas(z) {
+  const b = atob(z.data), why = []; let o = 0; for (const [id, r] of z.why) why[id] = r; const get = () => { let u = 0, m = 1, v; do { v = b.charCodeAt(o++); u += (v & 127) * m; m *= 128; } while (v > 127); return u % 2 ? -(u + 1) / 2 : u / 2; };
+  const { grid, nodes } = walk(z.nx, z.ny, z.fine, (_, guess) => b.charCodeAt(o++) ? guess.map(g => g + get()) : null), patches = {}; if (o !== b.length) throw new Error('the map is damaged');
+  z.fine.forEach(([id, n, bad], p) => { patches[id] = { n, bad, nodes: nodes[p].map(a => { const c = a && real(a); return c && [c[0], c[1][0], c[1][4], c[3], c[4]]; }) }; }); return { ...openAtlas({ ...z, data: null, fine: null, cells: grid.map(a => a && real(a)), patches }), why };
 }
 /** What stopped the closest attempt: 1 thin wall, 2 thick wall, 3 sharp bend, 4 absurd size, 5 runs into itself, 0 the tones themselves. */
-const why = c => c?.[5] ? 1 + ['thin', 'thick', 'bend', 'size', 'cross'].indexOf(c[5]) : 0;
+const stopped = c => c?.[5] ? 1 + ['thin', 'thick', 'bend', 'size', 'cross'].indexOf(c[5]) : 0;

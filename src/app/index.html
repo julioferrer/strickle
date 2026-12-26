@@ -14,7 +14,7 @@
     <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Press Enter to ring it, up and down arrows to choose a place on the wall, left and right arrows to move it."></canvas>
     <svg id="marks" aria-hidden="true"></svg>
     <h1>Strickle</h1>
-    <p class="say" id="say" role="status">Tap the bell to ring it. Drag the cut wall to reshape it.</p>
+    <p class="say" id="say" role="status">Starting. If this line stays, this viewer has stopped the page: open the file in a browser instead.</p>
     <div class="tools">
       <div class="seg" role="radiogroup" aria-label="What dragging the wall does">
         <button type="button" role="radio" aria-checked="true" id="bend">Bend</button><button type="button" role="radio" aria-checked="false" id="thick">Thicken</button>
@@ -69,6 +69,10 @@
     </details>
   </section>
 </main>
+<script>
+addEventListener('error', e => { const s = document.getElementById('say'); if (e.message && !window.strickle?.S.sol) { s.textContent = 'Strickle could not start here: ' + e.message + '. Try opening the file in a browser.'; s.classList.add('stop'); } });
+</script>
 <script>/*SCRIPT*/</script>
+<script>/*ATLAS*/</script>
 </body>
 </html>
