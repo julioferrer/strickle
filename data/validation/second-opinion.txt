@@ -1,0 +1,40 @@
+1.stl: 55296 triangles, watertight, outline of 194 points, mouth 848.6 mm
+major: sector 60 deg, section grid 48x2, 9 round, 26405 dofs
+  n=3  ours    455.70   3D solid    455.98   -1.09 cents
+  n=3  ours    541.92   3D solid    542.36   -1.41 cents
+major: sector 90 deg, section grid 48x2, 12 round, 35045 dofs
+  n=2  ours    181.14   3D solid    181.30   -1.49 cents
+  n=2  ours    361.82   3D solid    361.86   -0.20 cents
+  n=4  ours    725.35   3D solid    726.52   -2.80 cents
+2.stl: 55296 triangles, watertight, outline of 194 points, mouth 1192.7 mm
+wide major: sector 60 deg, section grid 48x2, 9 round, 26405 dofs
+  n=3  ours    338.97   3D solid    338.99   -0.09 cents
+  n=3  ours    569.69   3D solid    569.71   -0.09 cents
+wide major: sector 90 deg, section grid 48x2, 12 round, 35045 dofs
+  n=2  ours    117.10   3D solid    117.21   -1.61 cents
+  n=2  ours    226.34   3D solid    226.41   -0.52 cents
+  n=4  ours    463.68   3D solid    464.18   -1.86 cents
+3.stl: 55296 triangles, watertight, outline of 194 points, mouth 1117.6 mm
+octaves: sector 60 deg, section grid 48x2, 9 round, 26405 dofs
+  n=3  ours    178.72   3D solid    179.03   -2.92 cents
+  n=3  ours    357.44   3D solid    357.74   -1.45 cents
+octaves: sector 90 deg, section grid 48x2, 12 round, 35045 dofs
+  n=2  ours     89.13   3D solid     89.25   -2.23 cents
+  n=2  ours    178.64   3D solid    178.67   -0.24 cents
+  n=4  ours    349.96   3D solid    351.22   -6.18 cents
+4.stl: 55296 triangles, watertight, outline of 194 points, mouth 1494.4 mm
+suspended, upside down: sector 60 deg, section grid 48x2, 9 round, 26405 dofs
+  n=3  ours    202.43   3D solid    202.65   -1.83 cents
+  n=3  ours    303.34   3D solid    303.44   -0.57 cents
+suspended, upside down: sector 90 deg, section grid 48x2, 12 round, 35045 dofs
+  n=2  ours    110.35   3D solid    110.41   -0.95 cents
+  n=2  ours    227.26   3D solid    227.16   +0.78 cents
+  n=4  ours    427.75   3D solid    428.63   -3.58 cents
+5.stl: 55296 triangles, watertight, outline of 194 points, mouth 1226.1 mm
+the far corner: sector 60 deg, section grid 48x2, 9 round, 26405 dofs
+  n=3  ours    319.79   3D solid    319.57   +1.15 cents
+  n=3  ours    504.36   3D solid    504.22   +0.45 cents
+the far corner: sector 90 deg, section grid 48x2, 12 round, 35045 dofs
+  n=2  ours    101.87   3D solid    101.95   -1.33 cents
+  n=2  ours    185.86   3D solid    185.91   -0.52 cents
+  n=4  ours    395.13   3D solid    395.48   -1.52 cents

@@ -59,3 +59,10 @@ fitting three bells is encouraging, but it is a fit and not a test. It decides h
 the modes were scaled as if each had 1/pi of its real mass, so sound drained energy pi times too fast and the bell gave way too easily, which flattered the contact times.
 A reviewer found it by integrating round the axis. Our energy test had missed it because it made the same assumption. A thin-ring test against an exact formula now guards it.
 Frequencies were never affected.
+
+## Second opinion from the exported file (criterion C7, 26 Dec 2026)
+Five very different bells from the Atlas were exported as STL. `tools/stl_section.py` reads only the triangles: it checks that every edge is shared by two of them, finds the
+cut wall and builds its own grid. `tools/crosscheck3d.py` then solves it as a 3D solid in scikit-fem, sharing no code with ours. All 25 tones agree within 6.2 cents (limit 10),
+23 of them within 3. Nearly all differences have the sign of a 3D mesh that isn't quite converged: refining the first bell moved the gap from -12 to -1 cent.
+The mesh used for all five was fixed after that first bell and before the other four were run. Raw output: `second-opinion.txt`.
+This shows the arithmetic is right. It says nothing about whether real bronze behaves like the model; that is criterion C2.

@@ -2,6 +2,7 @@
 import { BellSolver, BRONZE } from '../core/fem.js';
 import { mesh } from '../core/profile.js';
 import { designNotes, partialsFine, PARTIALS, UPPER } from '../core/design.js';
+import { voice, render, wav } from '../core/ring.js';
 import { bellModes, skinSurface, radiateMode } from '../core/voice.js';
 const quick = new BellSolver(20, 1), MAIN = [...PARTIALS, ...UPPER], tick = () => new Promise(r => setTimeout(r)); let want = null, busy = false;
 function solveQuick(pts) { const g = mesh(pts, 1, 20, 1), out = []; quick.assemble(g.R, g.Z, BRONZE); for (let n = 2; n <= 8; n++) quick.modes(n, 4, { shiftHz: 60, steps: 20, vectors: false }).forEach((m, k) => out.push([n, k, m.f])); return out; }
@@ -20,5 +21,6 @@ async function run() {
 onmessage = ({ data: m }) => {
   if (m.type === 'shape') { want = m; run(); }
   if (m.type === 'rad') { const surf = skinSurface(m.grid, 2), r = radiateMode(surf, m.mode), g = r.at(5, 0); postMessage({ type: 'rad', gen: m.gen, id: m.id, rad: r.rate, gain: g }); }
+  if (m.type === 'sound') { const w = wav(render(voice(m.pts, m.D, { softness: m.soft }), m.seconds), 48000); postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
   if (m.type === 'design') { const r = designNotes(m.places, { onTry: n => postMessage({ type: 'try', job: m.job, n }) }); postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }); }
 };

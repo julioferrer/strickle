@@ -7,6 +7,7 @@ import { BRONZE } from '../core/fem.js';
 import { BellView } from './view.js';
 import { unpackAtlas } from '../core/atlas.js';
 import { AtlasMap, TOWNS } from './map.js';
+import { solid, stl, svgBoards, dxfBoards } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
@@ -77,7 +78,7 @@ function solo(id) {
   const m = S.sol.modes.find(o => o.n === p.n && o.k === p.k); let best = 0, t = S.sol.bow; for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } ring({ t });
 }
 function sung() { if (!S.sol) return; const P = S.sol.play.filter(m => m.last).map(m => { const p = scaled(m); return { n: m.n, k: m.k, f: p.f, rate: p.rate, amp: m.last * Math.hypot(p.gr, p.gi) }; }), f = P.length && strikeNote(P); $('sung').textContent = f ? `Heard as one note, it is near ${spell(f).join(' ')} (an estimate).` : 'Tap a tone to hear it alone.'; }
-function facts() { const s = sizeOf(S.pts, S.D), kg = massOf(mesh(S.pts, S.D), 8700), n = kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`; $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${n}`; S.mouth = s.mouth; }
+function facts() { const s = sizeOf(S.pts, S.D); $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${kilos(massOf(mesh(S.pts, S.D), 8700))}`; S.mouth = s.mouth; spec(); }
 const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4, 'hard'], [9, 'very hard']];
 
 // ---- drawing
@@ -188,4 +189,14 @@ $('map').onpointerup = $('map').onpointercancel = e => { if (slideTo?.id === e.p
 $('map').onkeydown = e => { const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || !S.sol) return; e.preventDefault(); audio(); const p = slideTo?.on ?? place(); depart(); slideTo.on = p; travel(Math.round((p[0] + d[0]) * 1), Math.round((p[1] + d[1]) * 1)); const sea = slideTo.sea; land(); if (sea) chart(); };
 new ResizeObserver(() => { if (map && !$('atlas').hidden) { map.resize(); chart(); } }).observe($('map'));
 new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
+// ---- taking the bell away
+const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
+function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
+const took = t => { $('took').textContent = t; }; $('foundry').ontoggle = spec;
+function save(data, type, ext) { const s = sizeOf(S.pts, S.D), name = `strickle-${five().slice(1, 4).map(n => n[0].replace('♯', 's').replace('♭', 'b')).join('-')}-${(100 * s.mouth).toFixed(0)}cm.${ext}`, a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); took(`Saved ${name}`); }
+const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PARTIALS.map((p, i) => `${p.name} ${five()[i].join(' ')}`).join(', ')} (calculated).`, `Mouth ${(1000 * s.mouth).toFixed(0)} mm, height ${(1000 * s.height).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} in bell bronze. No top fitting drawn.`, 'Boards are 1.5% oversize for shrinkage. Print at 100%; the finished wall is at true size.']; };
+$('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
+$('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };
+$('getDxf').onclick = () => { if (S.sol) save(dxfBoards(S.pts, S.D), 'image/vnd.dxf', 'dxf'); };
+$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }); w.onerror = e => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + e.message); }; w.postMessage({ type: 'sound', pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
 hardText(); shape(S.pts); facts();
