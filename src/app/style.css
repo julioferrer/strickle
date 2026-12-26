@@ -39,6 +39,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--verd);outline-o
 .slide{display:grid;grid-template-columns:58px 1fr 108px;align-items:center;gap:10px;min-height:32px}
 .slide output{font-size:14px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;line-height:1.15}
 input[type=range]{width:100%;accent-color:var(--verd);height:28px}
+.two{display:flex;gap:8px;margin:8px 0 10px}.two button{min-height:44px;flex:1}#cast{background:var(--verd);border-color:var(--verd);color:#fff}#castOn{display:grid;gap:8px}#beats{list-style:none;padding:0;font-variant-numeric:tabular-nums}#beats b{display:inline-block;width:64px;font-weight:600}#steady{min-height:44px}
 #took:empty{display:none}#took{color:var(--verd)}#spec{font-variant-numeric:tabular-nums}.take{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}.take button{display:grid;gap:1px;padding:8px 10px;text-align:left;font-size:15px;line-height:1.25}.take b{font-weight:600}.take span{font-size:13px;color:var(--dim)}
 details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-height:1.45}summary{min-height:32px;cursor:pointer;font-size:16px}details p{margin:6px 0 10px;max-width:62ch}h2{font-size:16px;font-weight:600;margin-top:12px}
 @media(min-width:700px) and (max-height:520px){main,.atlas main{max-width:none;grid-template:100dvh/minmax(0,1fr) minmax(0,1fr)}.panel{overflow-y:auto;border-top:0;border-left:1px solid var(--line);align-content:start}}

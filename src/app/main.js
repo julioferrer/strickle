@@ -2,6 +2,7 @@ import { castable, PARTIALS } from '../core/design.js';
 import { spellChord, parseChord, chordName, placements, midiToHz, hzToMidi, noteName } from '../core/chord.js';
 import { mesh, massOf, sizeOf, sample, foldMargin } from '../core/profile.js';
 import { strike, strikeShape, rigidCompliance, soundBow, IRON } from '../core/strike.js';
+import { skinEnergy, doublet, share, RIPPLE } from '../core/casting.js';
 import { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } from '../core/ring.js';
 import { BRONZE } from '../core/fem.js';
 import { BellView } from './view.js';
@@ -12,7 +13,7 @@ import { solid, stl, svgBoards, dxfBoards, zipOne } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
-const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend' }, stats = window.strickle = { lag: [], S, how };
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, struck: Math.PI * .75 }, stats = window.strickle = { lag: [], S, how };
 const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
 let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
 
@@ -26,17 +27,20 @@ function audio() {
 }
 /** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
 const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
-function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k); T.push([id, p.f, p.rate, p.gr, p.gi, p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k), on = p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0, d = pairOf(m); if (d) T.push([id, p.f * Math.exp(d.split / 2), p.rate, p.gr, p.gi, on], [id + TWIN, p.f * Math.exp(-d.split / 2), p.rate, p.gr, p.gi, on]); else T.push([id, p.f, p.rate, p.gr, p.gi, on]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+/** The two tones that an uneven casting makes of one, if the bell has been cast. S.cast: { seed, rough }, S.turn: how far the bell is turned under the clapper. */
+const TWIN = 1e5, pairOf = m => { if (!S.cast || !m.n || !S.sol) return null; if (m.castFor !== S.cast.seed || m.castAt !== S.sol) { const skin = skinEnergy(S.sol.grid, BRONZE, { n: m.n, lambda: (2 * Math.PI * m.raw.f) ** 2, x: m.x }); m.pair = doublet(skin, m.n, S.cast.seed); m.castFor = S.cast.seed; m.castAt = S.sol; } return { split: Math.min(.05, Math.PI * m.pair.split * S.cast.rough), at: m.pair.at }; };   // π: these shapes carry the factor from going round the axis
 /** Playback level: the loudest moment since the last strike, at the bell's present size, sits just under full scale. */
 let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r && (S.solo === null || S.solo === key(m.n, m.k))) sum += r.q0 * Math.hypot(p.gr, p.gi); } return sum ? .68 / sum * force01 : 0; }
 let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
+const beat = (m, now) => { const r = ringing.get(key(m.n, m.k)), d = pairOf(m); if (!r || !d || r.up === undefined) return 1; const u = r.up, l = 1 - u; return Math.sqrt(Math.max(0, u * u + l * l + 2 * u * l * Math.cos(2 * Math.PI * scaled(m).f * d.split * (now - r.s) / 1000))); };   // the pair drifting in and out of step
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
 async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } = {}) {
   const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? sol.bow, spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
-  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; if (sol.playing.has(id)) list.push([id, phi[i]]); ringing.set(id, { q: both, q0: both, t: now, rate: p.rate }); top += q * m.big * k; });
-  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; wake(); sung(); if (tapped) where(at); await started; if (!node) return;
+  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
+  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; S.struck = a; beats(); wake(); sung(); if (tapped) where(at); await started; if (!node) return;
   node.port.postMessage({ level: levelNow(), force, phi: list });
 }
 
@@ -59,7 +63,7 @@ function onFull(m) {
   const sol = { grid: m.grid, modes, quick, bow: soundBow(S.pts), gen: m.gen }, spot = strikeShape(m.grid, modes, sol.bow), h = strike(modes, spot.phi, { ...clapperFor(1), clapper: { ...IRON, E: IRON.E * Math.max(S.soft, .1) }, bellRadius: Math.max(spot.r, .3), mat: BRONZE, rigid: rigidCompliance(m.grid, BRONZE.rho, spot), dt: 5e-6 });
   modes.forEach((o, i) => { o.bound = Math.hypot(h.a[i], h.b[i]) * o.f * o.big * aWeight(o.f / S.D); }); sol.play = [...modes].sort((a, b) => b.bound - a.bound).slice(0, 44); sol.playing = new Set(sol.play.map(o => key(o.n, o.k))); const first = !S.sol; S.sol = sol;
   jobs = sol.play.map(o => ({ type: 'rad', gen: m.gen, id: key(o.n, o.k), grid: m.grid, mode: o.raw })); pending = jobs.length; stats.fullMs = m.ms; for (const w of pool) if (w.idle) feed(w);
-  tune(); cards(); facts(); if (first) { stats.ready = performance.now(); if (/^Starting/.test($('say').textContent)) say('Tap the bell to ring it. Drag the cut wall to reshape it.'); } if (S.after) { const f = S.after; S.after = null; f(); }
+  tune(); cards(); facts(); beats(); if (first) { stats.ready = performance.now(); if (/^Starting/.test($('say').textContent)) say('Tap the bell to ring it. Drag the cut wall to reshape it.'); } if (S.after) { const f = S.after; S.after = null; f(); }
 }
 function onRad(m) { const o = S.sol?.gen === m.gen && S.sol.modes.find(o => key(o.n, o.k) === m.id); if (!o) return; o.gain = m.gain; o.rad = m.rad; for (const r of [ringing.get(m.id)]) if (r) { const now = performance.now(); r.q = amp(m.id, now); r.t = now; r.rate = scaled(o).rate; } if (--pending % 6 === 0) { tune(); if (!pending) { stats.settled = performance.now(); sung(); } } }
 
@@ -85,10 +89,10 @@ const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4,
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
 function frame() {
   awake = false; const now = performance.now(), sol = S.sol, wob = []; let level = 0;
-  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(60, (.016 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
+  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) * beat(m, now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(60, (.016 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
     for (const { m, q } of list.slice(0, 5)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * (alone !== null ? 1.1 : Math.min(9, 1.7 * m.f / pr)) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
     let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
-    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
+    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * beat(m, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
   view.draw(wob, Math.min(1, level * 60), S.solo === null || !sol ? null : sol.modes.find(m => key(m.n, m.k) === S.solo)); marks(now); if (wob.length || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
@@ -205,6 +209,19 @@ $('walk').onclick = () => { if (S.sol) stroll(!walking); };
 $('map').onkeydown = e => { const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || !S.sol) return; e.preventDefault(); audio(); const here = place(), p = slideTo?.on ?? (S.flip ? [here[1], here[0]] : here); depart(); slideTo.on = p; travel(Math.round((p[0] + d[0]) * 1), Math.round((p[1] + d[1]) * 1)); const sea = slideTo.sea; land(); if (sea) chart(); };
 new ResizeObserver(() => { if (map && !$('atlas').hidden) { map.resize(); chart(); } }).observe($('map'));
 new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
+// ---- casting: no bell comes out of the mould perfectly round
+const five5 = () => PARTIALS.map(p => S.sol.modes.find(o => o.n === p.n && o.k === p.k));
+function beats() {
+  $('cast').textContent = S.cast ? 'Cast another' : 'Cast it'; for (const id of ['castOn', 'round']) $(id).hidden = !S.cast; if (!S.cast || !S.sol) return; const D = S.D * 1000;
+  $('roughOut').textContent = `${(RIPPLE * S.cast.rough * D).toPrecision(1)} mm`; $('turnOut').textContent = `${Math.round(S.turn * 180 / Math.PI)}°`;
+  $('beats').replaceChildren(...five5().map((m, i) => { const d = pairOf(m), hz = m.f / S.D * d.split, u = share(d, m.n, S.struck - S.turn), wave = 1 - Math.abs(2 * u - 1), li = document.createElement('li'), b = document.createElement('b'); b.textContent = PARTIALS[i].name; li.append(b, ` ${hz > 1.05 ? `${hz.toFixed(1)} beats a second` : `a beat every ${(1 / hz).toPrecision(2)} s`}, ${wave < .12 ? 'steady from here' : wave < .45 ? 'faint from here' : 'strong from here'}`); return li; }));
+}
+$('cast').onclick = () => { S.cast = { seed: Math.random() * 2 ** 31 | 0, rough: S.cast?.rough ?? 2 }; S.turn = view.turn = 0; $('turn').value = 0; $('rough').value = roughTo(S.cast.rough); tune(); ring(); say('Out of the mould. Listen for tones that swell and fade.'); };
+$('round').onclick = () => { S.cast = null; S.turn = view.turn = 0; tune(); beats(); ring(); say('Perfectly round again, as no real bell is.'); };
+const roughTo = r => 1000 * Math.log(r / .3) / Math.log(40);
+$('rough').oninput = () => { if (!S.cast) return; S.cast.rough = .3 * 40 ** ($('rough').value / 1000); tune(); beats(); }; $('rough').onchange = () => ring();
+$('turn').oninput = () => { S.turn = view.turn = $('turn').value * Math.PI / 180; beats(); wake(); }; $('turn').onchange = () => ring();
+$('steady').onclick = () => { if (!S.cast || !S.sol) return; const M = five5().map(m => ({ n: m.n, d: pairOf(m), w: Math.min(1, m.f / S.D * pairOf(m).split * 3) })), cost = g => M.reduce((s, o) => s + o.w * (1 - Math.abs(2 * share(o.d, o.n, Math.PI * .75 - g * Math.PI / 180) - 1)), 0); let best = 0; for (let g = 0; g < 360; g++) if (cost(g) < cost(best) - 1e-9) best = g; $('turn').value = best; $('turn').oninput(); ring(); say('Turned to where the main tones waver least.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
 function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
@@ -224,5 +241,5 @@ const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PA
 $('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
 $('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };
 $('getDxf').onclick = () => { if (S.sol) save(dxfBoards(S.pts, S.D), 'image/vnd.dxf', 'dxf'); };
-$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
+$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pairs: S.cast ? S.sol.modes.filter(m => m.n).map(m => { const d = pairOf(m); return [`${m.n},${m.k}`, { split: d.split, up: share(d, m.n, Math.PI * .75 - S.turn) }]; }) : [], pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
 hardText(); shape(S.pts); facts();

@@ -2,7 +2,7 @@
 import { BellSolver, BRONZE } from '../core/fem.js';
 import { mesh } from '../core/profile.js';
 import { designingNotes, partialsFine, PARTIALS, UPPER } from '../core/design.js';
-import { voice, render, wav } from '../core/ring.js';
+import { voice, render, wav, parted } from '../core/ring.js';
 import { findingModes, skinSurface, radiateMode } from '../core/voice.js';
 const quick = new BellSolver(20, 1), MAIN = [...PARTIALS, ...UPPER], tick = () => new Promise(r => setTimeout(r)), t1 = () => performance.now(); let want = null, busy = false;
 /** Runs a pausing search. Inside the page (self.shared) it hands over every few milliseconds, else the sound would stall. */
@@ -24,6 +24,6 @@ self.onmessage = ({ data: m }) => {
   if (m.type === 'ping') self.postMessage({ type: 'pong' });
   if (m.type === 'shape') { want = m; run(); }
   if (m.type === 'rad') { const surf = skinSurface(m.grid, 2), r = radiateMode(surf, m.mode), g = r.at(5, 0); self.postMessage({ type: 'rad', gen: m.gen, id: m.id, rad: r.rate, gain: g }); }
-  if (m.type === 'sound') { const w = wav(render(voice(m.pts, m.D, { softness: m.soft }), m.seconds), 48000); self.postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
+  if (m.type === 'sound') { const w = wav(render(parted(voice(m.pts, m.D, { softness: m.soft }), new Map(m.pairs ?? [])), m.seconds), 48000); self.postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
   if (m.type === 'design') through(designingNotes(m.places, { onTry: n => self.postMessage({ type: 'try', job: m.job, n }) })).then(r => self.postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }));
 };

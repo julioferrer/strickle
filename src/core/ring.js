@@ -24,6 +24,8 @@ export function voice(pts, D, { mat = BRONZE, loss = METAL_LOSS, fMax = 12000, n
   for (const i of order.slice(0, most)) { if (bound[i] < lim) break; const m = modes[i], r = radiateMode(surf, m, air), g = r.at(listener.dist, listener.height), c = Math.cos(m.n * listener.angle); partials.push({ i, n: m.n, k: m.k, f: m.f, rad: r.rate, rate: r.rate + Math.PI * loss * m.f, gain: [g[0] * c, g[1] * c], amp: Math.hypot(hit.a[i], hit.b[i]) * Math.hypot(...g) * Math.abs(c), bound: bound[i] / bound[order[0]] }); }
   return { D, pts, partials: partials.sort((a, b) => b.amp - a.amp), solved: modes.length, hit, rate };
 }
+/** The same voice from a casting that isn't round. pairs: Map "n,k" -> { split (ln of the pair's ratio), up (share of the higher tone) }. */
+export const parted = (v, pairs) => ({ ...v, partials: v.partials.flatMap(p => { const d = pairs.get(`${p.n},${p.k}`); return d ? [[d.split / 2, d.up], [-d.split / 2, 1 - d.up]].map(([s, w]) => ({ ...p, f: p.f * Math.exp(s), amp: p.amp * w, gain: p.gain.map(g => g * w) })) : [p]; }) });
 /** Pressure in pascals at the listener. The last `fade` seconds are faded out so that a long hum doesn't end in a click. */
 export function render(v, seconds = 8, fade = 1.5) {
   const rate = v.rate, H = v.hit.history, h = H.length, out = new Float64Array(Math.round(seconds * rate));

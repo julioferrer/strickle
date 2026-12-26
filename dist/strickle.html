@@ -48,6 +48,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--verd);outline-o
 .slide{display:grid;grid-template-columns:58px 1fr 108px;align-items:center;gap:10px;min-height:32px}
 .slide output{font-size:14px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;line-height:1.15}
 input[type=range]{width:100%;accent-color:var(--verd);height:28px}
+.two{display:flex;gap:8px;margin:8px 0 10px}.two button{min-height:44px;flex:1}#cast{background:var(--verd);border-color:var(--verd);color:#fff}#castOn{display:grid;gap:8px}#beats{list-style:none;padding:0;font-variant-numeric:tabular-nums}#beats b{display:inline-block;width:64px;font-weight:600}#steady{min-height:44px}
 #took:empty{display:none}#took{color:var(--verd)}#spec{font-variant-numeric:tabular-nums}.take{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}.take button{display:grid;gap:1px;padding:8px 10px;text-align:left;font-size:15px;line-height:1.25}.take b{font-weight:600}.take span{font-size:13px;color:var(--dim)}
 details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-height:1.45}summary{min-height:32px;cursor:pointer;font-size:16px}details p{margin:6px 0 10px;max-width:62ch}h2{font-size:16px;font-weight:600;margin-top:12px}
 @media(min-width:700px) and (max-height:520px){main,.atlas main{max-width:none;grid-template:100dvh/minmax(0,1fr) minmax(0,1fr)}.panel{overflow-y:auto;border-top:0;border-left:1px solid var(--line);align-content:start}}
@@ -92,6 +93,19 @@ details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-hei
     <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
     <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
     </div>
+    <details id="casting">
+      <summary>Cast it in bronze</summary>
+      <p>So far your bell is perfectly round. No casting is. Where the wall comes out a hair thicker and thinner by turns, each tone splits into two that are almost the same, and they drift in and out of step. Bell people call it warble.</p>
+      <div class="two"><button type="button" id="cast">Cast it</button><button type="button" id="round" hidden>Make it round</button></div>
+      <div id="castOn" hidden>
+        <ul id="beats"></ul>
+        <div class="slide"><label for="turn">Turn it</label><input id="turn" type="range" min="0" max="359"><output id="turnOut"></output></div>
+        <div class="slide"><label for="rough">Uneven</label><input id="rough" type="range" min="0" max="1000"><output id="roughOut"></output></div>
+        <button type="button" id="steady">Find the steadiest place</button>
+        <p>Both tones of a pair have their own places round the bell. Strike where one of them stands still and only the other sounds, so it rings steady. Halfway between, they beat hardest. So turning the bell under its clapper changes the warble, and nothing else.</p>
+        <p>The flaws are drawn at random. At 0.04 mm on a 70 cm bell they split tones about as much as a real church bell of that size measured in 1983.</p>
+      </div>
+    </details>
     <details id="foundry">
       <summary>Take this bell away</summary>
       <p id="spec"></p>
@@ -735,6 +749,8 @@ function voice(pts, D, { mat = BRONZE, loss = METAL_LOSS, fMax = 12000, ns = 40,
   for (const i of order.slice(0, most)) { if (bound[i] < lim) break; const m = modes[i], r = radiateMode(surf, m, air), g = r.at(listener.dist, listener.height), c = Math.cos(m.n * listener.angle); partials.push({ i, n: m.n, k: m.k, f: m.f, rad: r.rate, rate: r.rate + Math.PI * loss * m.f, gain: [g[0] * c, g[1] * c], amp: Math.hypot(hit.a[i], hit.b[i]) * Math.hypot(...g) * Math.abs(c), bound: bound[i] / bound[order[0]] }); }
   return { D, pts, partials: partials.sort((a, b) => b.amp - a.amp), solved: modes.length, hit, rate };
 }
+/** The same voice from a casting that isn't round. pairs: Map "n,k" -> { split (ln of the pair's ratio), up (share of the higher tone) }. */
+const parted = (v, pairs) => ({ ...v, partials: v.partials.flatMap(p => { const d = pairs.get(`${p.n},${p.k}`); return d ? [[d.split / 2, d.up], [-d.split / 2, 1 - d.up]].map(([s, w]) => ({ ...p, f: p.f * Math.exp(s), amp: p.amp * w, gain: p.gain.map(g => g * w) })) : [p]; }) });
 /** Pressure in pascals at the listener. The last `fade` seconds are faded out so that a long hum doesn't end in a click. */
 function render(v, seconds = 8, fade = 1.5) {
   const rate = v.rate, H = v.hit.history, h = H.length, out = new Float64Array(Math.round(seconds * rate));
@@ -760,13 +776,13 @@ function wav(x, rate, peak = .9) {
   for (let i = 0; i < x.length; i++) b.setInt16(44 + 2 * i, Math.round(x[i] / (m || 1) * peak * 32767), true); return { bytes: new Uint8Array(b.buffer), peakPa: m };
 }
 
-return { voice, render, wav };
+return { voice, render, wav, parted };
 })();
 const m8 = (() => {
 const { BellSolver, BRONZE } = m0;
 const { mesh } = m1;
 const { designingNotes, partialsFine, PARTIALS, UPPER } = m3;
-const { voice, render, wav } = m7;
+const { voice, render, wav, parted } = m7;
 const { findingModes, skinSurface, radiateMode } = m5;
 // Runs in web workers, or inside the page where workers are refused (see host.js); `self` is whichever it is. Everything is solved for a bell of mouth diameter 1 m; the page scales it to size.
 
@@ -794,7 +810,7 @@ self.onmessage = ({ data: m }) => {
   if (m.type === 'ping') self.postMessage({ type: 'pong' });
   if (m.type === 'shape') { want = m; run(); }
   if (m.type === 'rad') { const surf = skinSurface(m.grid, 2), r = radiateMode(surf, m.mode), g = r.at(5, 0); self.postMessage({ type: 'rad', gen: m.gen, id: m.id, rad: r.rate, gain: g }); }
-  if (m.type === 'sound') { const w = wav(render(voice(m.pts, m.D, { softness: m.soft }), m.seconds), 48000); self.postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
+  if (m.type === 'sound') { const w = wav(render(parted(voice(m.pts, m.D, { softness: m.soft }), new Map(m.pairs ?? [])), m.seconds), 48000); self.postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
   if (m.type === 'design') through(designingNotes(m.places, { onTry: n => self.postMessage({ type: 'try', job: m.job, n }) })).then(r => self.postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }));
 };
 
@@ -1032,7 +1048,7 @@ function refine({ R, Z, ns, nt }) {
 }
 function solveModes(grid, mat, n, count, opts) { const s = new BellSolver(grid.ns, grid.nt); s.assemble(grid.R, grid.Z, mat, opts?.clamp); return s.modes(n, count, opts); }
 
-return { BellSolver, BRONZE };
+return { BellSolver, BRONZE, connectivity };
 })();
 const m1 = (() => {
 
@@ -1357,6 +1373,51 @@ function strike(modes, phi, { mass, radius, speed = 1, bellRadius = Infinity, ma
 return { strike, strikeShape, rigidCompliance, soundBow, IRON };
 })();
 const m6 = (() => {
+const { connectivity } = m0;
+// What casting does to a bell. No casting is perfectly round. A wall that is thicker and thinner by turns round the bell splits each ringing mode in two, a hair apart in pitch,
+// and the two beat against each other: the bell warbles.
+//
+// To first order (Hadamard's formula for a free surface) moving the skin outwards by δ changes λ = ω² by ∮ δ (strain energy − λ ρ|u|²/…) over the skin. A mode's energy round the bell is
+// C cos²nθ + S sin²nθ, so only the part of δ that goes as cos 2nθ tells the pair apart. Everything else in the flaw moves both together or does nothing.
+
+const L = [x => x * (x - 1) / 2, x => 1 - x * x, x => x * (x + 1) / 2], D = [x => x - .5, x => -2 * x, x => x + .5], g = Math.sqrt(.6), GP = [-g, 0, g], GW = [5 / 9, 8 / 9, 5 / 9];
+
+/** Points on the skin of a solved bell with the two halves of the mode's energy there. Each: { t (0 lip .. 1 crown), side (0 outside, 1 inside), a = r dl weight, both, apart }.
+ *  A skin moved outwards by δ(t) all round changes ln f by Σ δ·both; moved by δ(t) cos 2nθ it parts the pair by Σ δ·apart in ln f, (cos − sin). Lengths in metres. */
+function skinEnergy({ R, Z, ns, nt }, mat, { n, lambda, x }) {
+  const conn = connectivity(ns, nt), { E, nu, rho } = mat, c0 = E / ((1 + nu) * (1 - 2 * nu)), d1 = c0 * (1 - nu), d2 = c0 * nu, G = E / 2 / (1 + nu), out = [];
+  for (let e = 0; e < ns; e++) for (const side of [0, 1]) for (let q = 0; q < 3; q++) {
+    const el = 9 * (e * nt + (side ? nt - 1 : 0)), pa = GP[q], pb = side ? 1 : -1; let r = 0, ra = 0, rb = 0, za = 0, zb = 0, U = 0, V = 0, W = 0, Ua = 0, Ub = 0, Va = 0, Vb = 0, Wa = 0, Wb = 0;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const k = conn[el + 3 * i + j], N = L[i](pa) * L[j](pb), A = D[i](pa) * L[j](pb), B = L[i](pa) * D[j](pb), u = x[3 * k], v = x[3 * k + 1], w = x[3 * k + 2];
+      r += N * R[k]; ra += A * R[k]; rb += B * R[k]; za += A * Z[k]; zb += B * Z[k]; U += N * u; V += N * v; W += N * w; Ua += A * u; Ub += B * u; Va += A * v; Vb += B * v; Wa += A * w; Wb += B * w;
+    }
+    const J = ra * zb - rb * za, dr = (a, b) => (a * zb - b * za) / J, dz = (a, b) => (b * ra - a * rb) / J;
+    const e1 = dr(Ua, Ub), e2 = (U + n * V) / r, e3 = dz(Wa, Wb), g1 = dz(Ua, Ub) + dr(Wa, Wb), g2 = dr(Va, Vb) - (V + n * U) / r, g3 = dz(Va, Vb) - n * W / r;
+    const C = d1 * (e1 * e1 + e2 * e2 + e3 * e3) + 2 * d2 * (e1 * e2 + e1 * e3 + e2 * e3) + G * g1 * g1 - lambda * rho * (U * U + W * W), S = G * (g2 * g2 + g3 * g3) - lambda * rho * V * V;
+    const a = r * Math.hypot(ra, za) * GW[q]; out.push({ t: (e + (pa + 1) / 2) / ns, side, a, both: a * (C + S) / (2 * lambda), apart: a * (C - S) / (2 * lambda) });
+  }
+  return out;
+}
+
+/** EMPIRICAL. Typical size of one ripple in the wall, as a part of the mouth's width. Set so that a bell shaped like the one Perrin measured in 1983 splits by about as much as his did. */
+const RIPPLE = 6e-5;
+const draws = seed => { let a = seed >>> 0; const u = () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u()); };
+const KNOTS = 4;
+/** One casting's ripple that goes round `waves` times: for each side of the wall and each of a few heights, [cos, sin] amounts in units of RIPPLE. The same seed always gives the same casting. */
+function ripple(seed, waves) { const g = draws(Math.imul(seed + 1, 7919) + waves * 104729); for (let i = 0; i < 4; i++) g(); return [0, 1].map(() => Array.from({ length: KNOTS }, () => [g() * Math.SQRT1_2, g() * Math.SQRT1_2])); }
+/** How this casting parts one mode. { split: ln(f high / f low), at: angle round the bell where the higher of the two moves most }. `skin` from skinEnergy at a mouth of 1 m. */
+function doublet(skin, n, seed) {
+  const w = ripple(seed, 2 * n); let c = 0, s = 0;
+  for (const p of skin) { const x = Math.min(p.t, 1 - 1e-9) * (KNOTS - 1), i = Math.floor(x), u = x - i, k = w[p.side]; c += p.apart * ((1 - u) * k[i][0] + u * k[i + 1][0]); s += p.apart * ((1 - u) * k[i][1] + u * k[i + 1][1]); }
+  return { split: RIPPLE * Math.hypot(c, s), at: Math.atan2(s, c) / (2 * n) };
+}
+/** Struck (and heard) at angle a, the share of the higher tone: 1 where it moves most, 0 where only the lower one answers. Either end is steady; halfway beats hardest. */
+const share = (d, n, a) => Math.cos(n * (a - d.at)) ** 2;
+
+return { skinEnergy, doublet, share, RIPPLE };
+})();
+const m7 = (() => {
 
 // Sound radiated by a vibrating body of revolution: direct boundary-element solution of the exterior Helmholtz equation,
 // one Fourier harmonic at a time. Time factor e^{-iωt}. The surface is a chain of straight segments [r,z] whose normal
@@ -1427,10 +1488,10 @@ function radiate(surf, vn, n, f, air = AIR) {
 
 return { AIR, surface, radiate };
 })();
-const m7 = (() => {
+const m8 = (() => {
 const { BellSolver, BRONZE } = m0;
 const { mesh } = m2;
-const { surface, radiate, AIR } = m6;
+const { surface, radiate, AIR } = m7;
 // From a solved bell to what it sounds like: all its modes, how each one radiates, and how fast each dies away.
 
 
@@ -1458,10 +1519,10 @@ const DB = 20 / Math.LN10;                                         // amplitude 
 
 return { bellModes, skinSurface, radiateMode };
 })();
-const m8 = (() => {
+const m9 = (() => {
 const { BRONZE } = m0;
-const { AIR } = m6;
-const { bellModes, skinSurface, radiateMode } = m7;
+const { AIR } = m7;
+const { bellModes, skinSurface, radiateMode } = m8;
 const { soundBow, strikeShape, rigidCompliance, strike, IRON } = m5;
 // The whole chain: shape -> modes -> strike -> sound at a listener's ear.
 
@@ -1489,6 +1550,8 @@ function voice(pts, D, { mat = BRONZE, loss = METAL_LOSS, fMax = 12000, ns = 40,
   for (const i of order.slice(0, most)) { if (bound[i] < lim) break; const m = modes[i], r = radiateMode(surf, m, air), g = r.at(listener.dist, listener.height), c = Math.cos(m.n * listener.angle); partials.push({ i, n: m.n, k: m.k, f: m.f, rad: r.rate, rate: r.rate + Math.PI * loss * m.f, gain: [g[0] * c, g[1] * c], amp: Math.hypot(hit.a[i], hit.b[i]) * Math.hypot(...g) * Math.abs(c), bound: bound[i] / bound[order[0]] }); }
   return { D, pts, partials: partials.sort((a, b) => b.amp - a.amp), solved: modes.length, hit, rate };
 }
+/** The same voice from a casting that isn't round. pairs: Map "n,k" -> { split (ln of the pair's ratio), up (share of the higher tone) }. */
+const parted = (v, pairs) => ({ ...v, partials: v.partials.flatMap(p => { const d = pairs.get(`${p.n},${p.k}`); return d ? [[d.split / 2, d.up], [-d.split / 2, 1 - d.up]].map(([s, w]) => ({ ...p, f: p.f * Math.exp(s), amp: p.amp * w, gain: p.gain.map(g => g * w) })) : [p]; }) });
 /** Pressure in pascals at the listener. The last `fade` seconds are faded out so that a long hum doesn't end in a click. */
 function render(v, seconds = 8, fade = 1.5) {
   const rate = v.rate, H = v.hit.history, h = H.length, out = new Float64Array(Math.round(seconds * rate));
@@ -1516,21 +1579,21 @@ function wav(x, rate, peak = .9) {
 
 return { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight };
 })();
-const m9 = (() => {
+const m10 = (() => {
 const { mesh, sample } = m2;
 // Draws the bell the way founders draw one: the left half from outside, the front right quarter cut away so the wall shows in section.
 // x right, y towards you, z up. We look slightly up into the mouth: screen height = z cos(TILT) + y sin(TILT).
 
 const TILT = 13 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT), ROWS = 41, COLS = 91, A0 = Math.PI / 2, A1 = 2 * Math.PI;
 const VS = `attribute vec3 p,n;attribute vec2 m;attribute vec3 k;uniform vec4 v;uniform vec2 o;varying vec3 N,P,K;varying vec2 M;void main(){N=n;P=p;M=m;K=k;gl_Position=vec4((p.x*v.x+o.x),((p.z*${CT.toFixed(5)}+p.y*${ST.toFixed(5)})*v.y+o.y),(-p.y*${CT.toFixed(5)}+p.z*${ST.toFixed(5)})*.5,1.);}`;
-const FS = `precision highp float;varying vec3 N,P,K;varying vec2 M;uniform float glow,alone;
+const FS = `precision highp float;varying vec3 N,P,K;varying vec2 M;uniform float glow,alone,turn;
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){vec3 n=normalize(N);
  if(M.x>1.5){float s=.5+.5*sin((P.x+P.z)*420.);vec3 c=mix(vec3(.86,.58,.33),vec3(.95,.72,.47),s*.55+.2*ns(P*60.));gl_FragColor=vec4(c+glow*vec3(.12,.07,.02),1.);return;}
  vec3 V=vec3(0.,${CT.toFixed(4)},${(-ST).toFixed(4)});if(dot(n,V)<0.)n=-n;
  vec3 L=normalize(vec3(-.55,.62,.62));float d=max(dot(n,L),0.),sky=.5+.5*n.z,sp=pow(max(dot(n,normalize(L+V)),0.),38.);
- float ang=atan(P.y,P.x),streak=ns(vec3(ang*16.,3.,P.z*2.2))*.6+ns(vec3(ang*47.,9.,P.z*5.))*.4,blot=ns(P*7.)*.5+ns(P*23.)*.3+ns(P*80.)*.2;
+ vec3 Q=vec3(cos(turn)*P.x+sin(turn)*P.y,cos(turn)*P.y-sin(turn)*P.x,P.z);float ang=atan(Q.y,Q.x),streak=ns(vec3(ang*16.,3.,P.z*2.2))*.6+ns(vec3(ang*47.,9.,P.z*5.))*.4,blot=ns(Q*7.)*.5+ns(Q*23.)*.3+ns(Q*80.)*.2;
  float ring=.5+.5*sin(P.z*330.);
  vec3 bronze=mix(vec3(.20,.135,.08),vec3(.30,.20,.115),blot),verd=mix(vec3(.17,.34,.30),vec3(.30,.50,.44),blot);
  float w=smoothstep(.34,.74,.55*streak+.45*blot+.22*n.z-.02*ring);
@@ -1542,7 +1605,7 @@ class BellView {
   constructor(canvas) {
     this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); if (!gl) throw new Error('This browser has no WebGL, which the drawing needs.');
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, pr = this.pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
-    this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), m: gl.getAttribLocation(pr, 'm'), v: gl.getUniformLocation(pr, 'v'), o: gl.getUniformLocation(pr, 'o'), glow: gl.getUniformLocation(pr, 'glow'), alone: gl.getUniformLocation(pr, 'alone'), k: gl.getAttribLocation(pr, 'k') };
+    this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), m: gl.getAttribLocation(pr, 'm'), v: gl.getUniformLocation(pr, 'v'), o: gl.getUniformLocation(pr, 'o'), glow: gl.getUniformLocation(pr, 'glow'), alone: gl.getUniformLocation(pr, 'alone'), turn: gl.getUniformLocation(pr, 'turn'), k: gl.getAttribLocation(pr, 'k') };
     const G = ROWS * COLS, V = this.count = 2 * G + 2 * ROWS + 2 * COLS; this.pos = new Float32Array(3 * V); this.nor = new Float32Array(3 * V); this.kin = new Float32Array(3 * V).fill(9); this.kinOf = null; const mat = new Float32Array(2 * V), ix = [];
     for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { mat[2 * (s * G + i * COLS + j)] = s; if (i + 1 < ROWS && j + 1 < COLS) { const a = s * G + i * COLS + j; ix.push(a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS); } }
     for (let i = 0; i < 2 * ROWS; i++) mat[2 * (2 * G + i)] = 2; for (let i = 0; i + 1 < ROWS; i++) { const a = 2 * G + 2 * i; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -1578,14 +1641,14 @@ class BellView {
     for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { const o = s * G, I = i === ROWS - 1 ? i - 1 : i, a = 3 * (o + Math.max(0, I - 1) * COLS + j), b = 3 * (o + Math.min(ROWS - 2, I + 1) * COLS + j), c = 3 * (o + I * COLS + Math.max(0, j - 1)), d = 3 * (o + I * COLS + Math.min(COLS - 1, j + 1)), ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[c], vy = pos[d + 1] - pos[c + 1], vz = pos[d + 2] - pos[c + 2], q = 3 * (o + i * COLS + j); if (i === ROWS - 1) { nor[q] = 0; nor[q + 1] = 0; nor[q + 2] = 1; } else { nor[q] = vy * uz - vz * uy; nor[q + 1] = vz * ux - vx * uz; nor[q + 2] = vx * uy - vy * ux; } }
     for (let i = 0; i < ROWS; i++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * i + s), b = 3 * (s * G + i * COLS + COLS - 1); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 1] = 1; }
     for (let j = 0; j < COLS; j++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * ROWS + 2 * j + s), b = 3 * (s * G + j); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 2] = -1; }
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const at = (b, l, n, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }; at(this.bp, this.loc.p, 3, pos); at(this.bn, this.loc.n, 3, nor); at(this.bm, this.loc.m, 2); at(this.bk, this.loc.k, 3); gl.uniform1f(this.loc.alone, alone ? 1 : 0);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const at = (b, l, n, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }; at(this.bp, this.loc.p, 3, pos); at(this.bn, this.loc.n, 3, nor); at(this.bm, this.loc.m, 2); at(this.bk, this.loc.k, 3); gl.uniform1f(this.loc.alone, alone ? 1 : 0); gl.uniform1f(this.loc.turn, this.turn || 0);
     const { S: K, cy } = this.fit; gl.uniform4f(this.loc.v, 2 * K / this.w, 2 * K / this.h, 0, 0); gl.uniform2f(this.loc.o, 0, -2 * K * cy / this.h); gl.uniform1f(this.loc.glow, glow); gl.drawElements(gl.TRIANGLES, this.nIx, gl.UNSIGNED_SHORT, 0);
   }
 }
 
 return { BellView };
 })();
-const m10 = (() => {
+const m11 = (() => {
 
 // Runs the solver and the synthesiser wherever the page is allowed to. Some viewers (sandboxed frames, chat previews) refuse workers made from a blob, or any worker or audio
 // worklet at all. So: try a blob, then a data URL, and if both are refused run the same code inside the page, a little less smoothly.
@@ -1615,7 +1678,7 @@ async function startSynth(ctx, main) {
 
 return { startWorker, startSynth, how };
 })();
-const m11 = (() => {
+const m12 = (() => {
 const { apply } = m3;
 // The Atlas: a grid of solved bells. x = tierce, y = quint, in semitones above the prime. Between grid points the shape numbers are blended.
 // Where blending is too coarse a square holds a patch, a finer survey of its own. Pieces of a patch where even that fails are cracks: two different bells ring the same notes
@@ -1668,7 +1731,7 @@ const stopped = c => c?.[5] ? 1 + ['thin', 'thick', 'bend', 'size', 'cross'].ind
 
 return { unpackAtlas };
 })();
-const m12 = (() => {
+const m13 = (() => {
 
 // Draws the Atlas: every place is a pair of notes, height = strangeness of the least strange bell that rings them. Below the diagonal the same two notes swap places, drawn as a reflection.
 /** Places with a name: second tone, third tone, what they make, and how far the root of that chord lies from the main tone. Order = who gets a label first when they crowd. */
@@ -1722,7 +1785,7 @@ class AtlasMap {
 
 return { AtlasMap, TOWNS, townName };
 })();
-const m13 = (() => {
+const m14 = (() => {
 const { sample } = m2;
 // Files for the workshop: a closed solid (STL), the cut wall and the two sweeping boards that give a mould its shape (SVG, DXF). All in millimetres.
 
@@ -1785,18 +1848,20 @@ function zipOne(name, data) {
 
 return { solid, stl, svgBoards, dxfBoards, zipOne };
 })();
-const m14 = (() => {
+const m15 = (() => {
 const { castable, PARTIALS } = m3;
 const { spellChord, parseChord, chordName, placements, midiToHz, hzToMidi, noteName } = m4;
 const { mesh, massOf, sizeOf, sample, foldMargin } = m2;
 const { strike, strikeShape, rigidCompliance, soundBow, IRON } = m5;
-const { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } = m8;
+const { skinEnergy, doublet, share, RIPPLE } = m6;
+const { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } = m9;
 const { BRONZE } = m0;
-const { BellView } = m9;
-const { startWorker, startSynth, how } = m10;
-const { unpackAtlas } = m11;
-const { AtlasMap, TOWNS, townName } = m12;
-const { solid, stl, svgBoards, dxfBoards, zipOne } = m13;
+const { BellView } = m10;
+const { startWorker, startSynth, how } = m11;
+const { unpackAtlas } = m12;
+const { AtlasMap, TOWNS, townName } = m13;
+const { solid, stl, svgBoards, dxfBoards, zipOne } = m14;
+
 
 
 
@@ -1811,7 +1876,7 @@ const { solid, stl, svgBoards, dxfBoards, zipOne } = m13;
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
-const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend' }, stats = window.strickle = { lag: [], S, how };
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, struck: Math.PI * .75 }, stats = window.strickle = { lag: [], S, how };
 const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
 let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
 
@@ -1825,17 +1890,20 @@ function audio() {
 }
 /** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
 const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
-function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k); T.push([id, p.f, p.rate, p.gr, p.gi, p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k), on = p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0, d = pairOf(m); if (d) T.push([id, p.f * Math.exp(d.split / 2), p.rate, p.gr, p.gi, on], [id + TWIN, p.f * Math.exp(-d.split / 2), p.rate, p.gr, p.gi, on]); else T.push([id, p.f, p.rate, p.gr, p.gi, on]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+/** The two tones that an uneven casting makes of one, if the bell has been cast. S.cast: { seed, rough }, S.turn: how far the bell is turned under the clapper. */
+const TWIN = 1e5, pairOf = m => { if (!S.cast || !m.n || !S.sol) return null; if (m.castFor !== S.cast.seed || m.castAt !== S.sol) { const skin = skinEnergy(S.sol.grid, BRONZE, { n: m.n, lambda: (2 * Math.PI * m.raw.f) ** 2, x: m.x }); m.pair = doublet(skin, m.n, S.cast.seed); m.castFor = S.cast.seed; m.castAt = S.sol; } return { split: Math.min(.05, Math.PI * m.pair.split * S.cast.rough), at: m.pair.at }; };   // π: these shapes carry the factor from going round the axis
 /** Playback level: the loudest moment since the last strike, at the bell's present size, sits just under full scale. */
 let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r && (S.solo === null || S.solo === key(m.n, m.k))) sum += r.q0 * Math.hypot(p.gr, p.gi); } return sum ? .68 / sum * force01 : 0; }
 let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
+const beat = (m, now) => { const r = ringing.get(key(m.n, m.k)), d = pairOf(m); if (!r || !d || r.up === undefined) return 1; const u = r.up, l = 1 - u; return Math.sqrt(Math.max(0, u * u + l * l + 2 * u * l * Math.cos(2 * Math.PI * scaled(m).f * d.split * (now - r.s) / 1000))); };   // the pair drifting in and out of step
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
 async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } = {}) {
   const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? sol.bow, spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
-  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; if (sol.playing.has(id)) list.push([id, phi[i]]); ringing.set(id, { q: both, q0: both, t: now, rate: p.rate }); top += q * m.big * k; });
-  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; wake(); sung(); if (tapped) where(at); await started; if (!node) return;
+  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
+  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; S.struck = a; beats(); wake(); sung(); if (tapped) where(at); await started; if (!node) return;
   node.port.postMessage({ level: levelNow(), force, phi: list });
 }
 
@@ -1858,7 +1926,7 @@ function onFull(m) {
   const sol = { grid: m.grid, modes, quick, bow: soundBow(S.pts), gen: m.gen }, spot = strikeShape(m.grid, modes, sol.bow), h = strike(modes, spot.phi, { ...clapperFor(1), clapper: { ...IRON, E: IRON.E * Math.max(S.soft, .1) }, bellRadius: Math.max(spot.r, .3), mat: BRONZE, rigid: rigidCompliance(m.grid, BRONZE.rho, spot), dt: 5e-6 });
   modes.forEach((o, i) => { o.bound = Math.hypot(h.a[i], h.b[i]) * o.f * o.big * aWeight(o.f / S.D); }); sol.play = [...modes].sort((a, b) => b.bound - a.bound).slice(0, 44); sol.playing = new Set(sol.play.map(o => key(o.n, o.k))); const first = !S.sol; S.sol = sol;
   jobs = sol.play.map(o => ({ type: 'rad', gen: m.gen, id: key(o.n, o.k), grid: m.grid, mode: o.raw })); pending = jobs.length; stats.fullMs = m.ms; for (const w of pool) if (w.idle) feed(w);
-  tune(); cards(); facts(); if (first) { stats.ready = performance.now(); if (/^Starting/.test($('say').textContent)) say('Tap the bell to ring it. Drag the cut wall to reshape it.'); } if (S.after) { const f = S.after; S.after = null; f(); }
+  tune(); cards(); facts(); beats(); if (first) { stats.ready = performance.now(); if (/^Starting/.test($('say').textContent)) say('Tap the bell to ring it. Drag the cut wall to reshape it.'); } if (S.after) { const f = S.after; S.after = null; f(); }
 }
 function onRad(m) { const o = S.sol?.gen === m.gen && S.sol.modes.find(o => key(o.n, o.k) === m.id); if (!o) return; o.gain = m.gain; o.rad = m.rad; for (const r of [ringing.get(m.id)]) if (r) { const now = performance.now(); r.q = amp(m.id, now); r.t = now; r.rate = scaled(o).rate; } if (--pending % 6 === 0) { tune(); if (!pending) { stats.settled = performance.now(); sung(); } } }
 
@@ -1884,10 +1952,10 @@ const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4,
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
 function frame() {
   awake = false; const now = performance.now(), sol = S.sol, wob = []; let level = 0;
-  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(60, (.016 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
+  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) * beat(m, now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(60, (.016 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
     for (const { m, q } of list.slice(0, 5)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * (alone !== null ? 1.1 : Math.min(9, 1.7 * m.f / pr)) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
     let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
-    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
+    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * beat(m, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
   view.draw(wob, Math.min(1, level * 60), S.solo === null || !sol ? null : sol.modes.find(m => key(m.n, m.k) === S.solo)); marks(now); if (wob.length || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
@@ -2004,6 +2072,19 @@ $('walk').onclick = () => { if (S.sol) stroll(!walking); };
 $('map').onkeydown = e => { const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || !S.sol) return; e.preventDefault(); audio(); const here = place(), p = slideTo?.on ?? (S.flip ? [here[1], here[0]] : here); depart(); slideTo.on = p; travel(Math.round((p[0] + d[0]) * 1), Math.round((p[1] + d[1]) * 1)); const sea = slideTo.sea; land(); if (sea) chart(); };
 new ResizeObserver(() => { if (map && !$('atlas').hidden) { map.resize(); chart(); } }).observe($('map'));
 new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
+// ---- casting: no bell comes out of the mould perfectly round
+const five5 = () => PARTIALS.map(p => S.sol.modes.find(o => o.n === p.n && o.k === p.k));
+function beats() {
+  $('cast').textContent = S.cast ? 'Cast another' : 'Cast it'; for (const id of ['castOn', 'round']) $(id).hidden = !S.cast; if (!S.cast || !S.sol) return; const D = S.D * 1000;
+  $('roughOut').textContent = `${(RIPPLE * S.cast.rough * D).toPrecision(1)} mm`; $('turnOut').textContent = `${Math.round(S.turn * 180 / Math.PI)}°`;
+  $('beats').replaceChildren(...five5().map((m, i) => { const d = pairOf(m), hz = m.f / S.D * d.split, u = share(d, m.n, S.struck - S.turn), wave = 1 - Math.abs(2 * u - 1), li = document.createElement('li'), b = document.createElement('b'); b.textContent = PARTIALS[i].name; li.append(b, ` ${hz > 1.05 ? `${hz.toFixed(1)} beats a second` : `a beat every ${(1 / hz).toPrecision(2)} s`}, ${wave < .12 ? 'steady from here' : wave < .45 ? 'faint from here' : 'strong from here'}`); return li; }));
+}
+$('cast').onclick = () => { S.cast = { seed: Math.random() * 2 ** 31 | 0, rough: S.cast?.rough ?? 2 }; S.turn = view.turn = 0; $('turn').value = 0; $('rough').value = roughTo(S.cast.rough); tune(); ring(); say('Out of the mould. Listen for tones that swell and fade.'); };
+$('round').onclick = () => { S.cast = null; S.turn = view.turn = 0; tune(); beats(); ring(); say('Perfectly round again, as no real bell is.'); };
+const roughTo = r => 1000 * Math.log(r / .3) / Math.log(40);
+$('rough').oninput = () => { if (!S.cast) return; S.cast.rough = .3 * 40 ** ($('rough').value / 1000); tune(); beats(); }; $('rough').onchange = () => ring();
+$('turn').oninput = () => { S.turn = view.turn = $('turn').value * Math.PI / 180; beats(); wake(); }; $('turn').onchange = () => ring();
+$('steady').onclick = () => { if (!S.cast || !S.sol) return; const M = five5().map(m => ({ n: m.n, d: pairOf(m), w: Math.min(1, m.f / S.D * pairOf(m).split * 3) })), cost = g => M.reduce((s, o) => s + o.w * (1 - Math.abs(2 * share(o.d, o.n, Math.PI * .75 - g * Math.PI / 180) - 1)), 0); let best = 0; for (let g = 0; g < 360; g++) if (cost(g) < cost(best) - 1e-9) best = g; $('turn').value = best; $('turn').oninput(); ring(); say('Turned to where the main tones waver least.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
 function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
@@ -2023,7 +2104,7 @@ const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PA
 $('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
 $('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };
 $('getDxf').onclick = () => { if (S.sol) save(dxfBoards(S.pts, S.D), 'image/vnd.dxf', 'dxf'); };
-$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
+$('getWav').onclick = () => { if (!S.sol || $('getWav').disabled) return; $('getWav').disabled = true; took('Working out the sound in full.'); const w = mk(m => { $('getWav').disabled = false; w.terminate(); save(m.bytes, 'audio/wav', 'wav'); }, why => { $('getWav').disabled = false; w.terminate(); took('The sound could not be made: ' + why); }); w.postMessage({ type: 'sound', pairs: S.cast ? S.sol.modes.filter(m => m.n).map(m => { const d = pairOf(m); return [`${m.n},${m.k}`, { split: d.split, up: share(d, m.n, Math.PI * .75 - S.turn) }]; }) : [], pts: S.pts, D: S.D, soft: S.soft, seconds: 12 }); };
 hardText(); shape(S.pts); facts();
 
 return {  };
