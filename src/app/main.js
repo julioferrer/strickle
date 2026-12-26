@@ -1,5 +1,5 @@
 import { LIMITS, PARTIALS } from '../core/design.js';
-import { parseChord, placements, midiToHz, hzToMidi, noteName } from '../core/chord.js';
+import { parseChord, chordName, placements, midiToHz, hzToMidi, noteName } from '../core/chord.js';
 import { mesh, massOf, sizeOf, sample, foldMargin } from '../core/profile.js';
 import { strike, strikeShape, rigidCompliance, soundBow, IRON } from '../core/strike.js';
 import { METAL_LOSS, CONTACT_SOFTNESS, clapperFor, strikeNote, aWeight } from '../core/ring.js';
@@ -23,16 +23,18 @@ function audio() {
 }
 /** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
 const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
-function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k); T.push([id, p.f, p.rate, p.gr, p.gi, p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0]); } node.port.postMessage({ tune: T }); }
+function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k); T.push([id, p.f, p.rate, p.gr, p.gi, p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+/** Playback level: the loudest moment since the last strike, at the bell's present size, sits just under full scale. */
+let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r && (S.solo === null || S.solo === key(m.n, m.k))) sum += r.q0 * Math.hypot(p.gr, p.gi); } return sum ? .68 / sum * force01 : 0; }
 let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
-async function ring({ t = null, a = Math.PI * .75, speed = 1 } = {}) {
+async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } = {}) {
   const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? sol.bow, spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
-  const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let sum = 0, top = 0; const list = [];
-  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); m.last = q; if (sol.playing.has(id)) { sum += q * Math.hypot(p.gr, p.gi); list.push([id, phi[i]]); } ringing.set(id, { q: Math.hypot(q, amp(id, now)), t: now, rate: p.rate }); top += q * m.big * k; });
-  scaleQ = Math.max(scaleQ * .5, 0) || 0; scaleQ = .05 / (top || 1) * k; view.strikeAt = a; wake(); sung(); await started; if (!node) return;
-  node.port.postMessage({ level: .85 / (sum || 1) * Math.min(1, .35 + .65 * speed), force, phi: list });
+  const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
+  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; if (sol.playing.has(id)) list.push([id, phi[i]]); ringing.set(id, { q: both, q0: both, t: now, rate: p.rate }); top += q * m.big * k; });
+  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .05 / (top || 1) * k; view.strikeAt = a; wake(); sung(); if (tapped) where(at); await started; if (!node) return;
+  node.port.postMessage({ level: levelNow(), force, phi: list });
 }
 
 // ---- solving, in workers
@@ -60,12 +62,21 @@ function onRad(m) { const o = S.sol?.gen === m.gen && S.sol.modes.find(o => key(
 
 // ---- the five tones
 const cardEls = PARTIALS.map(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.setAttribute('aria-pressed', 'false'); b.innerHTML = `<span>${p.name}</span><b></b><span></span><i></i>`; b.onclick = () => solo(key(p.n, p.k)); $('cards').append(b); return { b, id: key(p.n, p.k), note: b.children[1], off: b.children[2], bar: b.children[3] }; });
-const spell = f => { const m = hzToMidi(f), c = Math.round(100 * (m - Math.round(m))); return [noteName(m), c === 0 ? 'in tune' : `${c > 0 ? '+' : '\u2212'}${Math.abs(c)} ct`]; };
-function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.sol.modes.find(o => key(o.n, o.k) === c.id); if (!m) return; const [n, o] = spell(m.f / S.D); if (c.note.textContent !== n) c.note.textContent = n; if (c.off.textContent !== o) c.off.textContent = o; c.b.classList.toggle('asked', !!S.asked && S.asked[i] !== null); }); }
-function solo(id) { S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); tune(); const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: the rim bends into ${2 * p.n} moving parts. Tap again for the whole bell.` : 'The whole bell.'); const now = performance.now(), loud = S.solo === null ? 1 : amp(id, now) / ((S.sol?.modes.find(o => key(o.n, o.k) === id)?.last) || 1); if (!(loud > .3)) ring(); else wake(); }
+let typed = new Map(); const label = m => typed.get(m) ?? noteName(m);                 // the user's own spelling, G♭ or F♯
+/** Are the notes asked for still there, within 10 cents? */
+const kept = () => !S.asked || !S.sol || PARTIALS.every((p, i) => S.asked[i] === null || Math.abs(100 * (hzToMidi(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D) - S.asked[i])) < 10);
+const spell = f => { const m = hzToMidi(f), c = Math.round(100 * (m - Math.round(m))); return [label(Math.round(m)), `${c < 0 ? '\u2212' : '+'}${Math.abs(c)} ct`]; };
+function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.sol.modes.find(o => key(o.n, o.k) === c.id); if (!m) return; const [n, o] = spell(m.f / S.D); if (c.note.textContent !== n) c.note.textContent = n; if (c.off.textContent !== o) c.off.textContent = o; const want = S.asked?.[i] ?? null, hit = want !== null && Math.abs(100 * (hzToMidi(m.f / S.D) - want)) < 10; c.b.classList.toggle('asked', want !== null); c.b.classList.toggle('lost', want !== null && !hit); }); }
+/** The five tones' levels in dB against the loudest thing in the strike. */
+const levels = () => { const all = S.sol.play.map(m => { const p = scaled(m), r = ringing.get(key(m.n, m.k)); return [key(m.n, m.k), r ? r.q0 * Math.hypot(p.gr, p.gi) : 0]; }), top = Math.max(...all.map(x => x[1])) || 1, by = new Map(all); return PARTIALS.map(p => 20 * Math.log10((by.get(key(p.n, p.k)) || 1e-9) / top)); };
+function where(t) { if (S.solo !== null || !S.sol) return; if (t < .25) { say('Struck near the lip, where most tones answer well.'); return; } const L = levels(), weak = PARTIALS.filter((_, i) => L[i] < -26).map(p => p.name); say(weak.length === 5 ? 'Up here the bell hardly moves. Try nearer the lip.' : weak.length ? `Struck this high, the ${weak.join(' and the ')} ${weak.length > 1 ? 'are' : 'is'} faint. The lip brings out more.` : 'Where you strike changes which tones you hear.'); }
+function solo(id) {
+  S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: the rim bends into ${2 * p.n} moving parts. Tap it again for the whole bell.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
+  const m = S.sol.modes.find(o => o.n === p.n && o.k === p.k); let best = 0, t = S.sol.bow; for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } ring({ t });
+}
 function sung() { if (!S.sol) return; const P = S.sol.play.filter(m => m.last).map(m => { const p = scaled(m); return { n: m.n, k: m.k, f: p.f, rate: p.rate, amp: m.last * Math.hypot(p.gr, p.gi) }; }), f = P.length && strikeNote(P); $('sung').textContent = f ? `Heard as one note, it is near ${spell(f).join(' ')} (an estimate).` : 'Tap a tone to hear it alone.'; }
-function facts() { const s = sizeOf(S.pts, S.D), kg = massOf(mesh(S.pts, S.D), 8700), n = kg >= 1000 ? `${(kg / 1000).toPrecision(2)} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`; $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${n}`; S.mouth = s.mouth; }
-const clap = [[.002, 'leather'], [.008, 'wood-soft'], [.09, 'iron, as measured'], [.6, 'hard'], [9, 'ideal, very hard']];
+function facts() { const s = sizeOf(S.pts, S.D), kg = massOf(mesh(S.pts, S.D), 8700), n = kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`; $('sizeOut').textContent = `${(100 * s.mouth).toFixed(0)} cm, ${n}`; S.mouth = s.mouth; }
+const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4, 'hard'], [9, 'very hard']];
 
 // ---- drawing
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
@@ -73,15 +84,17 @@ function frame() {
   awake = false; const now = performance.now(), sol = S.sol, wob = []; let level = 0;
   if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(30, (.05 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
     for (const { m, q } of list.slice(0, 7)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * Math.min(9, 1.7 * m.f / pr) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
-    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), a = m?.last ? amp(c.id, now) / m.last : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + Math.log10(a) / 3) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
+    let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
+    for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
   view.draw(wob, Math.min(1, level * 14)); marks(now); if (wob.length || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
+const GRIPS = [.07, .36, .68], normal = (p, t) => { const a = sample(p, Math.max(0, t - .01)), b = sample(p, Math.min(1, t + .01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; let keyed = null;
 function marks(now) {
   let s = ''; const [cx, top] = view.toScreen(0, view.hi), [x0, y0] = view.toScreen(-view.rim, view.lo, 0), x1 = view.toScreen(view.rim, view.lo)[0], yb = Math.min(view.h - 3, view.toScreen(0, view.lo, -view.rim)[1] + 12); void y0;
   if (ghost) s += `<path d="${outline(ghost)}" fill="none" stroke="#15302b" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
   s += `<path d="M${cx} ${top - 9}V${top - 2}" stroke="#48635c"/><path d="M${x0} ${yb - 4}V${yb + 4}M${x1} ${yb - 4}V${yb + 4}M${x0} ${yb}H${cx - 34}M${cx + 34} ${yb}H${x1}" stroke="#48635c" fill="none"/><text x="${cx}" y="${yb + 4}" text-anchor="middle">${S.mouth ? (100 * S.mouth).toFixed(0) + ' cm' : ''}</text>`;
-  for (const t of grab ? [grab.t] : [.07, .36, .68]) { const [r, z] = sample(S.pts, t), [x, y] = view.toScreen(r, z); s += `<circle cx="${x}" cy="${y}" r="${grab ? 9 : 6.5}" fill="${grab ? '#15302b' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5"/>`; }
+  for (const t of grab ? [grab.t] : GRIPS) { const [r0, z0, h] = sample(S.pts, t), e = S.mode === 'thick' ? h / 2 * (grab?.side ?? 1) : 0, n = e ? normal(S.pts, t) : [0, 0], [x, y] = view.toScreen(r0 + n[0] * e, z0 + n[1] * e), sel = !grab && keyed === t; s += `<circle cx="${x}" cy="${y}" r="${grab || sel ? 9 : 6.5}" fill="${grab || sel ? '#15302b' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5"/>`; }
   if (tap) { const u = (now - tap.t) / 420; if (u > 1) tap = null; else s += `<circle cx="${tap.x}" cy="${tap.y}" r="${5 + 26 * u}" fill="none" stroke="#f3f6f4" stroke-width="${3 * (1 - u)}"/>`; }
   $('marks').innerHTML = s;
 }
@@ -97,39 +110,49 @@ canvas.onpointerdown = e => { if (down) return; const [x, y] = local(e), w = vie
 canvas.onpointermove = e => {
   if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
   const q = view.toSection(x, y), dr = q[0] - grab.at[0], dz = q[1] - grab.at[1]; let lo = 0, hi = 1, p = pull(grab, dr, dz), stop = false; if (!ok(p)) { stop = true; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(pull(grab, dr * m, dz * m))) lo = m; else hi = m; } p = pull(grab, dr * lo, dz * lo); }
-  say(stop ? 'That is as far as this wall can go and still be cast.' : S.mode === 'thick' ? 'Thicker walls ring higher and louder for longer.' : 'The sound is being worked out again as you drag.', stop); shape(p, { settle: false }); facts(); const now = performance.now(); if (now - grab.last > 1000) { if (!grab.last || amp(key(2, 1), now) < .3 * (S.sol?.modes.find(m => m.n === 2 && m.k === 1)?.last || 1) || now - grab.last > 1600) { grab.last = now; ring({ speed: .5 }); } }
+  say(stop ? 'That is as far as we let a wall go. Thinner, thicker or sharper bends are hard to cast.' : S.mode === 'thick' ? 'Thicker walls usually ring higher.' : 'The sound is being worked out again as you drag.', stop); shape(p, { settle: false }); facts(); const now = performance.now(); if (now - grab.last > 1000) { if (!grab.last || amp(key(2, 1), now) < .3 * (S.sol?.modes.find(m => m.n === 2 && m.k === 1)?.last || 1) || now - grab.last > 1600) { grab.last = now; ring({ speed: .5 }); } }
 };
 canvas.onpointerup = canvas.onpointercancel = e => {
   if (!down || e.pointerId !== down.id) return; const d = down; down = null;
-  if (grab) { S.undo.push({ pts: grab.from, D: S.D, asked: S.asked }); $('undo').disabled = false; grab = null; ghost = null; S.after = () => ring(); shape(S.pts); say(S.asked ? 'Reshaped. The outlined tones are the ones you asked for.' : 'Reshaped. Tap a tone below to hear it alone.'); return; }
-  if (e.type === 'pointercancel') return; const o = view.pickOutside(d.x, d.y); tap = { x: d.x, y: d.y, t: performance.now() }; ring(o ? { t: Math.min(.97, o.t), a: o.a } : {});
+  if (grab) { remember(grab.from); grab = null; ghost = null; S.after = () => { ring(); reshaped(); }; shape(S.pts); const l = S.later; S.later = null; l?.(); return; }
+  if (e.type === 'pointercancel') return; const o = view.pickOutside(d.x, d.y); tap = { x: d.x, y: d.y, t: performance.now() }; ring(o ? { t: Math.min(.97, o.t), a: o.a, tapped: true } : { tapped: true });
 };
-canvas.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); } };
+let nudgeTimer = 0; canvas.onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); return; } const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || morph) return; e.preventDefault();
+  if (d[1]) { const i = GRIPS.indexOf(keyed); keyed = GRIPS[Math.max(0, Math.min(2, i < 0 ? 0 : i + d[1]))]; say('Left and right arrows move the wall here.'); wake(); return; }
+  keyed ??= GRIPS[0]; if (!nudgeTimer) remember(); const g = { t: keyed, n: normal(S.pts, keyed), side: 1, from: S.pts }, up = g.n[1] > Math.abs(g.n[0]), p = pull(g, up ? 0 : d[0] * .006, up ? d[0] * .006 : 0); if (ok(p)) { shape(p, { settle: false }); facts(); } else say('That is as far as we let a wall go.', true); clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => { nudgeTimer = 0; S.after = () => { ring(); reshaped(); }; shape(S.pts); }, 350);
+};
+canvas.onblur = () => { keyed = null; wake(); };
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('notes')) { e.preventDefault(); $('undo').click(); } });
+const snap = pts => ({ pts, D: S.D, soft: S.soft, asked: S.asked, typed }), remember = (pts = S.pts) => { S.undo.push(snap(pts)); $('undo').disabled = false; }, reshaped = () => say(S.asked && !kept() ? 'Reshaped. It no longer rings the notes you asked for; the dashed tones have moved.' : S.asked ? 'Reshaped, and still ringing the notes you asked for.' : 'Reshaped. Tap a tone to hear it alone.');
 const setMode = m => { S.mode = m; $('bend').setAttribute('aria-checked', String(m === 'bend')); $('thick').setAttribute('aria-checked', String(m === 'thick')); say(m === 'bend' ? 'Drag the cut wall to bend it.' : 'Drag either face of the cut wall outwards to thicken it, inwards to thin it.'); };
 $('bend').onclick = () => setMode('bend'); $('thick').onclick = () => setMode('thick');
 
 // ---- moving from one bell to another, sounding all the way
 let morph = null;
-function go(pts, D, asked, done) {
-  const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; const me = morph = {}; ring({ speed: .6 });
+function go(pts, D, asked, done, soft = S.soft) {
+  const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
   const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
 }
 let designer = null, job = 0;
 $('ask').onsubmit = e => {
-  e.preventDefault(); audio(); let notes; try { notes = parseChord($('notes').value || $('notes').placeholder); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = $('notes').placeholder; $('notes').blur();
-  if (designer) designer.terminate(); const me = ++job, names = notes.map(noteName).join(' '); say(`Looking for a bell that rings ${names}.`); $('find').disabled = true;
+  e.preventDefault(); audio(); let notes; try { notes = parseChord($('notes').value || $('notes').placeholder); if (notes.some(n => n < 24 || n > 108)) throw new Error('Strickle finds bells between C1 and C8'); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = $('notes').placeholder; $('notes').blur();
+  if (designer) designer.terminate(); const text = $('notes').value, me = ++job, was = { ...snap(S.pts) }; $('find').disabled = true;
+  typed = new Map(); if (!chordName(text)) text.trim().split(/[\s,]+/).forEach((t, i) => typed.set(notes[i], noteName(notes[i]).replace(/^[^-\d]+/, t.replace(/-?\d+$/, '').replace(/#/g, '♯').replace(/^(.)(b+)$/, (_, a, b) => a + '♭'.repeat(b.length)).replace(/^./, c => c.toUpperCase()))));
+  const names = notes.map(label).join(' '); say(`Looking for a bell that rings ${names}.`);
   designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${names}. Try ${m.n}.`); return; } $('find').disabled = false; const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
-    const k = r.asked[1] !== null ? 1 : r.asked.findIndex(x => x !== null), D = r.f[k] / midiToHz(r.asked[k]), kg = massOf(mesh(r.pts, D), 8700); S.undo.push({ pts: S.pts, D: S.D, asked: S.asked }); $('undo').disabled = false; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); }
-    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This rings ${names}, but it is heavier than any bell people ring today.` : `This bell rings ${names}. The outlined tones are yours; a bell always adds others.`, r.off > 5)); });
+    const k = r.asked[1] !== null ? 1 : r.asked.findIndex(x => x !== null), D = r.f[k] / midiToHz(r.asked[k]), kg = massOf(mesh(r.pts, D), 8700); if (grab) { S.later = () => land(); return; } land(); function land() { S.undo.push({ ...snap(S.pts), asked: was.asked, typed: was.typed }); $('undo').disabled = false; if (S.solo !== null) { S.solo = null; cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); }
+    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${names}, but it would be heavier than any bell people ring today.` : `This one should ring ${names}, the outlined tones. A bell always adds others.`, r.off > 5)); } });
   designer.postMessage({ type: 'design', job: me, places: placements(notes) });
 };
-for (const c of ['C4 E G', 'A3 C E', 'C4 E♭ G♭', 'D4 G A', 'C4 F♯ B']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('notes').value = c; $('ask').requestSubmit(); }; $('chips').append(b); }
-$('undo').onclick = () => { const u = S.undo.pop(); if (!u) return; $('undo').disabled = !S.undo.length; audio(); go(u.pts, u.D, u.asked, () => say('Back to the bell before.')); };
+for (const c of ['C4 E G', 'Am', 'C4 E♭ G♭', 'Dsus4', 'C4 F♯ B']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('notes').value = c; $('ask').requestSubmit(); }; $('chips').append(b); }
+$('undo').onclick = () => { const u = S.undo.pop(); if (!u) return; $('undo').disabled = !S.undo.length; audio(); typed = u.typed; go(u.pts, u.D, u.asked, () => say('Back to the bell before.'), u.soft); };
 
 // ---- sliders
 const DMIN = .12, DMAX = 3, sizeToSlider = D => 1000 * Math.log(D / DMIN) / Math.log(DMAX / DMIN); $('size').value = sizeToSlider(S.D);
-$('size').oninput = () => { morph = null; S.D = DMIN * (DMAX / DMIN) ** ($('size').value / 1000); tune(); cards(); facts(); wake(); }; $('size').onchange = () => ring();
-const softToSlider = s => 1000 * Math.log(s / .001) / Math.log(1000), hardText = () => { $('hardOut').textContent = clap.find(([m]) => S.soft < m)[1]; }; clap[1][1] = 'soft'; clap[0][1] = 'very soft'; $('hard').value = softToSlider(S.soft);
-$('hard').oninput = () => { S.soft = .001 * 1000 ** ($('hard').value / 1000); hardText(); }; $('hard').onchange = () => ring();
+let sliding = false; const slide = () => { if (!sliding) { sliding = true; remember(); } if (morph) { const p = morph.pts; morph = null; S.after = null; shape(p); } };
+$('size').oninput = () => { slide(); S.asked = null; say('Bigger bells ring lower. Every tone moves together.'); S.D = DMIN * (DMAX / DMIN) ** ($('size').value / 1000); tune(); cards(); facts(); wake(); }; $('size').onchange = () => { sliding = false; ring(); };
+const softToSlider = s => 1000 * Math.log(s / .001) / Math.log(1000), hardText = () => { $('hardOut').textContent = clap.find(([m]) => S.soft < m)[1]; }; $('hard').value = softToSlider(S.soft);
+$('hard').oninput = () => { slide(); S.soft = .001 * 1000 ** ($('hard').value / 1000); hardText(); }; $('hard').onchange = () => { sliding = false; ring(); };
 new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts); wake(); }).observe($('stage'));
 hardText(); shape(S.pts); facts();

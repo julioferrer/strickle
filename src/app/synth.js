@@ -8,12 +8,12 @@ class Bell extends AudioWorkletProcessor {
     if (m.damp) this.damp = m.damp;
   }
   process(_, [[out, right]]) {
-    const n = out.length, k = 1 - Math.exp(-n / (.012 * sampleRate)), w0 = 2 * Math.PI / sampleRate, l0 = this.level; this.level += (this.want - this.level) * k; const dl = (this.level - l0) / n; out.fill(0);
+    const n = out.length, k = 1 - Math.exp(-n / (.025 * sampleRate)), w0 = 2 * Math.PI / sampleRate, l0 = this.level; this.level += (this.want - this.level) * k; const dl = (this.level - l0) / n; out.fill(0);
     for (const [id, o] of this.p) {
-      const s0 = o.s; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; o.s += (o.S - o.s) * k;
-      const w = o.f * w0, e = Math.exp(-(o.d + (this.damp || 0)) / sampleRate), c = Math.cos(w) * e, s = Math.sin(w) * e, ds = (o.s - s0) / n; let { a, b } = o, g = s0; const kick = this.hits.filter(h => h.phi.has(id)).map(h => [h.f, h.at, h.phi.get(id) / (2 * Math.PI * o.f * sampleRate)]);
+      const s0 = o.s, r0 = o.gr, i0 = o.gi; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; o.s += (o.S - o.s) * k;
+      const w = o.f * w0, e = Math.exp(-(o.d + (this.damp || 0)) / sampleRate), c = Math.cos(w) * e, s = Math.sin(w) * e, ds = (o.s - s0) / n, dr = (o.gr - r0) / n, di = (o.gi - i0) / n; let { a, b } = o, g = s0, gr = r0, gi = i0; const kick = this.hits.filter(h => h.phi.has(id)).map(h => [h.f, h.at, h.phi.get(id) / (2 * Math.PI * o.f * sampleRate)]);
       if (!kick.length && a * a + b * b < 1e-26) { o.a = o.b = 0; continue; }
-      for (let i = 0; i < n; i++) { const x = a * c + b * s; b = b * c - a * s; a = x; for (const [f, at, q] of kick) if (at + i < f.length) b += f[at + i] * q; g += ds; out[i] += g * (o.gr * b + o.gi * a); }
+      for (let i = 0; i < n; i++) { const x = a * c + b * s; b = b * c - a * s; a = x; for (const [f, at, q] of kick) if (at + i < f.length) b += f[at + i] * q; g += ds; gr += dr; gi += di; out[i] += g * (gr * b + gi * a); }
       o.a = a; o.b = b;
     }
     for (const h of this.hits) h.at += n; this.hits = this.hits.filter(h => h.at < h.f.length);

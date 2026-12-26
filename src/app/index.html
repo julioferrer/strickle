@@ -11,7 +11,7 @@
 <body>
 <main>
   <section class="stage" id="stage" aria-label="The bell">
-    <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Tap or press Enter to ring it."></canvas>
+    <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Press Enter to ring it, up and down arrows to choose a place on the wall, left and right arrows to move it."></canvas>
     <svg id="marks" aria-hidden="true"></svg>
     <h1>Strickle</h1>
     <p class="say" id="say" role="status">Tap the bell to ring it. Drag the cut wall to reshape it.</p>
@@ -32,6 +32,15 @@
     </form>
     <div class="slide"><label for="size">Size</label><input id="size" type="range" min="0" max="1000"><output id="sizeOut"></output></div>
     <div class="slide"><label for="hard">Clapper</label><input id="hard" type="range" min="0" max="1000"><output id="hardOut"></output></div>
+    <details>
+      <summary>What am I hearing?</summary>
+      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one and watch the rim: that is the movement making the sound, slowed down and enlarged.</p>
+      <p>Your ear also makes a single note out of the higher tones, which is why a bell can seem to sing a pitch that no part of it is ringing.</p>
+      <p>ct means cents: hundredths of the step from one piano key to the next.</p>
+      <h2>What is calculated, and what isn't</h2>
+      <p>Nothing is recorded. The pitches come from solving how solid bronze bends, and the loudness and fading from how the wall pushes the air, for a listener 5 metres away in the open. Three numbers are fitted to measurements of real bells: how fast bronze itself loses sound, how softly a clapper lands, and how big the clapper is. Playback is evened out, so a big bell isn't louder here than a small one.</p>
+      <p>These are predictions. A real casting would come out slightly different. Tuning bells by computer isn't new: a team in Eindhoven made major-third bells this way in the 1980s, and McLachlan and Hasell have designed harmonic bells in Australia.</p>
+    </details>
   </section>
 </main>
 <script>/*SCRIPT*/</script>

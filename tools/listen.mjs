@@ -1,0 +1,17 @@
+// npm run listen: records what the page plays while it is being used, and looks for clicks at audio-block edges, overload and silence.
+import { open, wait } from './browser.mjs';
+const F = 'file://' + process.cwd() + '/dist/strickle.html', REC = `(()=>{const c=strickle.ctx,p=c.createScriptProcessor(4096,1,1);window.rec=[];p.onaudioprocess=e=>rec.push(e.inputBuffer.getChannelData(0).slice());strickle.node.connect(p);p.connect(c.destination)})()`;
+const LOOK = `(()=>{const n=rec.reduce((s,a)=>s+a.length,0),x=new Float32Array(n);let o=0;for(const a of rec){x.set(a,o);o+=a.length}rec.length=0;let pk=0,lim=0,sq=0;const by=new Float64Array(128),mx=new Float64Array(128);for(let i=2;i<n;i++){const v=Math.abs(x[i]);pk=Math.max(pk,v);if(v>.7)lim++;sq+=v*v;const d=Math.abs(x[i]-2*x[i-1]+x[i-2]);by[i%128]+=d;mx[i%128]=Math.max(mx[i%128],d)}const s=[...mx].sort((a,b)=>a-b);return JSON.stringify({seconds:+(n/strickle.ctx.sampleRate).toFixed(1),peak:+pk.toFixed(2),rmsDb:+(10*Math.log10(sq/n+1e-12)).toFixed(1),limitedPct:+(100*lim/n).toFixed(2),worstJump:+s[127].toFixed(3),typicalJump:+s[64].toFixed(3)})})()`;
+const dots = b => b.run(`JSON.stringify([...document.querySelectorAll('#marks circle')].map(c=>{const r=c.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}))`).then(JSON.parse), slide = (b, id, v) => b.run(`(()=>{const e=document.getElementById('${id}');e.value=${v};e.dispatchEvent(new Event('input'))})()`), say = b => b.run('document.getElementById("say").textContent');
+async function scene(name, act) { const b = await open(F); try { await wait(1500); const c = await b.centre('#bell'); await b.tap(c[0] - 60, c[1] + 40); await wait(300); await b.run(REC); await wait(150); await act(b, c); const r = JSON.parse(await b.run(LOOK)); console.log(name.padEnd(26), JSON.stringify(r), '|', await say(b), b.errors.length ? b.errors : ''); } catch (e) { console.log(name.padEnd(26), 'FAILED:', e.message, b.errors); process.exitCode = 1; } finally { await b.close(); } }
+const only = process.argv[2]; const group = async list => { for (const [n, f] of list) if (!only || n.includes(only)) await scene(n, f); };
+await Promise.all([group([
+  ['drag waist', async b => { const d = await dots(b); await b.drag(d[1], [d[1][0] + 34, d[1][1]], 900); await wait(900); }],
+  ['thicken', async b => { await b.tap(...await b.centre('#thick')); await wait(100); const d = await dots(b); await b.drag(d[1], [d[1][0] + 18, d[1][1]], 700); await wait(900); }],
+  ['12 fast taps', async (b, c) => { for (let i = 0; i < 12; i++) { await b.tap(c[0] - 60, c[1] + 40); await wait(60); } await wait(300); }],
+]), group([
+  ['chord, then undo', async b => { await b.tap(...await b.centre('.chips button')); await wait(4200); await b.tap(...await b.centre('#undo')); await wait(1800); }],
+  ['size 158 to 24 cm', async b => { for (let i = 0; i <= 40; i++) { await slide(b, 'size', 800 - 12 * i); await wait(30); } await wait(500); }],
+  ['high tap, then solo tierce', async (b, c) => { await b.tap(c[0] - 40, c[1] - 60); await wait(1500); console.log('   after the high tap it says:', await say(b)); await b.run('rec.length=0'); await b.tap(...await b.centre('.card:nth-child(3)')); await wait(900); }],
+  ['size during a morph', async b => { await b.tap(...await b.centre('.chips button:nth-child(2)')); for (let i = 0; i < 60 && !/Looking/.test(await say(b)); i++) await wait(20); for (let i = 0; i < 80 && await b.run('strickle.S.asked===null'); i++) await wait(50); await wait(300); await slide(b, 'size', 500); await wait(900); }],
+])]);

@@ -8,9 +8,13 @@ export function parseNote(s) {                                             // "F
   return { pc: ((v % 12) + 12) % 12, midi: m[3] === undefined ? null : v + 12 * (+m[3] + 1) };
 }
 export const noteName = m => { const r = Math.round(m); return ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'][((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
+const KINDS = { m: [3, 7], min: [3, 7], '-': [3, 7], maj: [4, 7], M: [4, 7], dim: [3, 6], '°': [3, 6], aug: [4, 8], '+': [4, 8], sus4: [5, 7], sus2: [2, 7], maj7: [4, 7, 11], M7: [4, 7, 11], m7: [3, 7, 10], min7: [3, 7, 10], dom7: [4, 7, 10], m6: [3, 7, 9], dim7: [3, 6, 9], add9: [4, 7, 14] };
+/** "Am", "F#maj7", "C3dim" -> notes from the root up, or null. Plain "C7" stays the note C in octave 7. */
+export function chordName(text) { const m = /^([A-Ga-g][#b♯♭]?\d?)\s?(m|min|-|maj|M|dim|°|aug|\+|sus4|sus2|maj7|M7|m7|min7|dom7|m6|dim7|add9)$/.exec(text.trim()); if (!m) return null; const r = parseNote(m[1]), root = r.midi ?? 60 + r.pc; return [root, ...KINDS[m[2]].map(i => root + i)]; }
 /** "C4 E G" -> MIDI numbers exactly as typed. A note without an octave is the next one above the note before it (the first is in octave 4). */
 export function parseChord(text) {
-  const notes = text.trim().split(/[\s,]+/).filter(Boolean).map(parseNote), out = []; if (!notes.length || notes.length > 5) throw new Error('give one to five notes, such as "C4 E G"');
+  const named = chordName(text); if (named) return named;
+  const notes = text.trim().split(/[\s,]+/).filter(Boolean).map(parseNote), out = []; if (!notes.length || notes.length > 5) throw new Error('Give one to five notes, such as C4 E G, or a chord such as Am');
   for (const n of notes) { let m = n.midi; if (m === null) { m = 60 + n.pc; if (out.length) { const last = out.at(-1); m = last + ((n.pc - last) % 12 + 12) % 12 || last; if (m === last) m += 12; } } if (out.includes(m)) throw new Error(`${noteName(m)} is there twice`); out.push(m); }
   return out;
 }
