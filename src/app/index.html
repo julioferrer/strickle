@@ -27,7 +27,7 @@
     <div class="cards" id="cards" aria-label="The five main tones. Tap one to hear it alone."></div>
     <p class="sung" id="sung"></p>
     <div class="seg tabs" role="tablist">
-      <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
+      <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button><button type="button" role="tab" id="tabTurn" aria-selected="false" aria-controls="lathe">Lathe</button>
     </div>
     <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden><p class="key"><button type="button" id="walk">Take a walk</button><button type="button" id="other" hidden>Hear the other bell</button><span id="been"></span></p>
       <canvas id="map" tabindex="0" role="img" aria-label="Map of possible bells. Arrow keys move across it."></canvas>
@@ -40,6 +40,21 @@
         <p>The hatched country is harder to make. Those bells have a waist narrower than their shoulders, so the outer mould can't be lowered over the core in one piece. It would have to be made in halves. That is so for about four in ten places, and none of the plain ones.</p>
         <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
       </details></div>
+    <div id="lathe" role="tabpanel" aria-labelledby="tabTurn" hidden>
+      <div id="before"><p>A bell never comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and the bell is flat for good.</p>
+        <button type="button" id="roughGo" class="main">Cast it rough</button></div>
+      <div id="turning" hidden>
+        <div id="needles"></div>
+        <div class="slide"><label for="toolAt">Tool</label><input id="toolAt" type="range" min="2" max="92"><output id="toolOut"></output></div>
+        <div class="two"><button type="button" id="cutting" class="main">Hold to cut</button><button type="button" id="hint">Where next?</button></div>
+        <p id="shavings"></p>
+        <div class="two"><button type="button" id="again">New casting</button><button type="button" id="leave">Back to the plan</button></div>
+        <details><summary>How to tune it</summary>
+          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts, so look for the place that moves the sharp ones and spares the rest.</p>
+          <p>To do it by ear, tap a tone above. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
+          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
+      </div>
+    </div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
     <div class="ask" id="ask">
       <label for="notes">Name a chord</label>

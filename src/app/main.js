@@ -9,12 +9,13 @@ import { BellView } from './view.js';
 import { startWorker, startSynth, how } from './host.js';
 import { unpackAtlas } from '../core/atlas.js';
 import { AtlasMap, TOWNS, townName } from './map.js';
+import { rough, line, cut, effect, plan, gauge, HEIGHTS } from '../core/lathe.js';
 import { solid, stl, svgBoards, dxfBoards, zipOne, clash } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
 /** The bell you meet first: a church bell tuned the usual way (octave, unison, minor third, fifth, octave), found by our own designer from the plain shape. */
 const START = [[0.48792,0.01406,0.0407],[0.41334,0.08036,0.06874],[0.35266,0.16085,0.04726],[0.31655,0.25529,0.03464],[0.28412,0.35109,0.02545],[0.26249,0.449,0.02338],[0.24691,0.54798,0.02722],[0.24263,0.64831,0.03463],[0.18826,0.72294,0.04428],[0.09963,0.76646,0.06135],[0,0.77325,0.06656]];
 const HOME = Math.PI * .75 + .3;                                            // where the clapper lands unless told otherwise: chosen so that no still line hides behind the cut
-const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, struck: HOME }, stats = window.strickle = { lag: [], S, how };
+const S = { pts: START, D: .96938, soft: CONTACT_SOFTNESS, solo: null, asked: null, gen: 0, sol: null, undo: [], mode: 'bend', cast: null, turn: 0, lathe: null, struck: HOME }, stats = window.strickle = { lag: [], S, how };
 const say = (t, stop = false) => { $('say').textContent = t; $('say').classList.toggle('stop', stop); };
 let view; try { view = new BellView($('bell')); } catch (e) { say(e.message, true); throw e; }
 
@@ -28,11 +29,12 @@ function audio() {
 }
 /** The solution at 1 m, scaled to the bell's size. Frequencies and radiation damping go as 1/D; mode shapes and pressure per unit motion as D^-1.5. */
 const scaled = m => { const g = m.gain ?? [0, m.guess], c = S.D ** -1.5; return { f: m.f / S.D, rate: (m.rad ?? m.f * .012) / S.D + Math.PI * METAL_LOSS * m.f / S.D, gr: g[0] * c, gi: g[1] * c }; };
-function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k), on = p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0, d = pairOf(m); if (d) T.push([id, p.f * Math.exp(d.split / 2), p.rate, p.gr, p.gi, on], [id + TWIN, p.f * Math.exp(-d.split / 2), p.rate, p.gr, p.gi, on]); else T.push([id, p.f, p.rate, p.gr, p.gi, on]); } node.port.postMessage({ tune: T, level: levelNow() }); }
+function tune() { if (!node || !S.sol) return; const T = []; for (const m of S.sol.play) { const p = scaled(m), id = key(m.n, m.k), on = p.f > ctx.sampleRate * .45 ? 0 : S.solo === null || S.solo === id ? 1 : 0, d = pairOf(m); if (d) T.push([id, p.f * Math.exp(d.split / 2), p.rate, p.gr, p.gi, on], [id + TWIN, p.f * Math.exp(-d.split / 2), p.rate, p.gr, p.gi, on]); else T.push([id, p.f, p.rate, p.gr, p.gi, on]); if (forked() && id === S.solo) T.push([id + FORK, S.lathe.goal[cardEls.findIndex(c => c.id === id)], p.rate, p.gr, p.gi, on]); } node.port.postMessage({ tune: T, level: levelNow() }); }
 /** The two tones that an uneven casting makes of one, if the bell has been cast. S.cast: { seed, rough }, S.turn: how far the bell is turned under the clapper. */
+const FORK = 2e5, forked = () => S.lathe && S.solo !== null && cardEls.some(c => c.id === S.solo);   // on the lathe a tone heard alone sounds with a tuning fork at the pitch it should have
 const TWIN = 1e5, pairOf = m => { if (!S.cast || !m.n || !S.sol) return null; if (m.castFor !== S.cast.seed || m.castAt !== S.sol) { const skin = skinEnergy(S.sol.grid, BRONZE, { n: m.n, lambda: (2 * Math.PI * m.raw.f) ** 2, x: m.x }); m.pair = doublet(skin, m.n, S.cast.seed); m.castFor = S.cast.seed; m.castAt = S.sol; } return { split: Math.min(.05, Math.PI * m.pair.split * S.cast.rough), at: m.pair.at }; };   // π: these shapes carry the factor from going round the axis
 /** Playback level: the loudest moment since the last strike, at the bell's present size, sits just under full scale. */
-let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r && (S.solo === null || S.solo === key(m.n, m.k))) sum += r.q0 * Math.hypot(p.gr, p.gi); } return sum ? .68 / sum * force01 : 0; }
+let force01 = 1; function levelNow() { let sum = 0; for (const m of S.sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r && (S.solo === null || S.solo === key(m.n, m.k))) sum += r.q0 * Math.hypot(p.gr, p.gi); } return sum ? .68 / sum * force01 * (forked() ? .5 : 1) : 0; }
 let ringing = new Map(), scaleQ = 0;                                       // id -> { q, b, t, rate }: what we expect to be sounding, for the drawing and the level bars
 const beat = (m, now) => { const r = ringing.get(key(m.n, m.k)), d = pairOf(m); if (!r || !d || r.up === undefined) return 1; const u = r.up, l = 1 - u; return Math.sqrt(Math.max(0, u * u + l * l + 2 * u * l * Math.cos(2 * Math.PI * scaled(m).f * d.split * (now - r.s) / 1000))); };   // the pair drifting in and out of step
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
@@ -40,7 +42,7 @@ async function ring({ t = null, a = HOME, speed = 1, tapped = false } = {}) {
   const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? (S.solo === null ? sol.bow : bestSpot()), spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
-  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
+  sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); if (forked() && id === S.solo) list.push([id + FORK, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
   force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; S.struck = a; beats(); wake(); sung(); if (tapped) where(at); await started; if (!node) return;
   node.port.postMessage({ level: levelNow(), force, phi: list });
 }
@@ -74,7 +76,7 @@ let typed = new Map(); const label = m => typed.get(m) ?? noteName(m);          
 /** Are the notes asked for still there, within 10 cents? */
 const kept = () => !S.asked || !S.sol || PARTIALS.every((p, i) => S.asked[i] === null || Math.abs(100 * (hzToMidi(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D) - S.asked[i])) < 10);
 const spell = f => { const m = hzToMidi(f), c = Math.round(100 * (m - Math.round(m))); return [label(Math.round(m)), `${c < 0 ? '\u2212' : '+'}${Math.abs(c)} ct`]; };
-function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.sol.modes.find(o => key(o.n, o.k) === c.id); if (!m) return; const [n, o] = spell(m.f / S.D); if (c.note.textContent !== n) c.note.textContent = n; if (c.off.textContent !== o) c.off.textContent = o; const want = S.asked?.[i] ?? null, hit = want !== null && Math.abs(100 * (hzToMidi(m.f / S.D) - want)) < 10; c.b.classList.toggle('asked', want !== null); c.b.classList.toggle('lost', want !== null && !hit); }); chart(); }
+function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.sol.modes.find(o => key(o.n, o.k) === c.id); if (!m) return; const [n, o] = spell(m.f / S.D); if (c.note.textContent !== n) c.note.textContent = n; if (c.off.textContent !== o) c.off.textContent = o; const want = S.asked?.[i] ?? null, hit = want !== null && Math.abs(100 * (hzToMidi(m.f / S.D) - want)) < 10; c.b.classList.toggle('asked', want !== null); c.b.classList.toggle('lost', want !== null && !hit); }); chart(); needles(); }
 /** The five tones' levels in dB against the loudest thing in the strike. */
 const levels = () => { const all = S.sol.play.map(m => { const p = scaled(m), r = ringing.get(key(m.n, m.k)); return [key(m.n, m.k), r ? r.q0 * Math.hypot(p.gr, p.gi) : 0]; }), top = Math.max(...all.map(x => x[1])) || 1, by = new Map(all); return PARTIALS.map(p => 20 * Math.log10((by.get(key(p.n, p.k)) || 1e-9) / top)); };
 function where(t) { if (S.solo !== null || !S.sol) return; if (t < .25) { say('Struck near the lip, where most tones answer well.'); return; } const L = levels(), weak = PARTIALS.filter((_, i) => L[i] < -26).map(p => p.name); say(weak.length === 5 ? 'Up here the bell hardly moves. Try nearer the lip.' : weak.length ? `Struck this high, the ${weak.join(' and the ')} ${weak.length > 1 ? 'are' : 'is'} faint. The lip brings out more.` : 'Where you strike changes which tones you hear.'); }
@@ -104,7 +106,8 @@ function marks(now) {
   let s = ''; const [cx, top] = view.toScreen(0, view.hi), [x0, y0] = view.toScreen(-view.rim, view.lo, 0), x1 = view.toScreen(view.rim, view.lo)[0], yb = Math.min(view.h - 3, view.toScreen(0, view.lo, -view.rim)[1] + 12); void y0;
   if (ghost) s += `<path d="${outline(ghost)}" fill="none" stroke="#15302b" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
   s += `<path d="M${cx} ${top - 9}V${top - 2}" stroke="#48635c"/><path d="M${x0} ${yb - 4}V${yb + 4}M${x1} ${yb - 4}V${yb + 4}M${x0} ${yb}H${cx - 34}M${cx + 34} ${yb}H${x1}" stroke="#48635c" fill="none"/><text x="${cx}" y="${yb + 4}" text-anchor="middle">${S.mouth ? (100 * S.mouth).toFixed(0) + ' cm' : ''}</text>`;
-  for (const t of grab ? [grab.t] : GRIPS) { const [r0, z0, h] = sample(S.pts, t), e = S.mode === 'thick' ? h / 2 * (grab?.side ?? 1) : 0, n = e ? normal(S.pts, t) : [0, 0], [x, y] = view.toScreen(r0 + n[0] * e, z0 + n[1] * e), sel = !grab && keyed === t; s += `<circle cx="${x}" cy="${y}" r="${grab || sel ? 9 : 6.5}" fill="${grab || sel ? '#15302b' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5"/>`; }
+  if (S.lathe) { const t = S.lathe.t, [r0, z0, h] = sample(S.pts, t), n = normal(S.pts, t), [x, y] = view.toScreen(r0 - n[0] * h / 2, z0 - n[1] * h / 2), [u, v] = view.toScreen(r0 - n[0] * (h / 2 + .1), z0 - n[1] * (h / 2 + .1)), l = Math.hypot(u - x, v - y) || 1, a = (u - x) / l, b = (v - y) / l, on = S.lathe.holding, k = on ? 1.5 * Math.sin(now / 18) : 0; s += `<path d="M${x + k} ${y}L${x + 13 * a - 6 * b} ${y + 13 * b + 6 * a}L${x + 34 * a - 6 * b} ${y + 34 * b + 6 * a}L${x + 34 * a + 6 * b} ${y + 34 * b - 6 * a}L${x + 13 * a + 6 * b} ${y + 13 * b - 6 * a}Z" fill="${on ? '#a9591c' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5" stroke-linejoin="round"/>`; }
+  for (const t of S.lathe ? [] : grab ? [grab.t] : GRIPS) { const [r0, z0, h] = sample(S.pts, t), e = S.mode === 'thick' ? h / 2 * (grab?.side ?? 1) : 0, n = e ? normal(S.pts, t) : [0, 0], [x, y] = view.toScreen(r0 + n[0] * e, z0 + n[1] * e), sel = !grab && keyed === t; s += `<circle cx="${x}" cy="${y}" r="${grab || sel ? 9 : 6.5}" fill="${grab || sel ? '#15302b' : '#f3f6f4'}" stroke="#15302b" stroke-width="1.5"/>`; }
   if (tap) { const u = (now - tap.t) / 420; if (u > 1) tap = null; else s += `<circle cx="${tap.x}" cy="${tap.y}" r="${5 + 26 * u}" fill="none" stroke="#f3f6f4" stroke-width="${3 * (1 - u)}"/>`; }
   $('marks').innerHTML = s;
 }
@@ -118,17 +121,18 @@ function pull(g, dr, dz) {                                                 // ne
 const canvas = $('bell'), local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let down = null;
 canvas.onpointerdown = e => { if (down) return; stroll(false); const [x, y] = local(e), w = view.nearWall(x, y); audio(); canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, x, y, wall: w.dist < 30 && x > view.w / 2 - 8 ? w : null }; e.preventDefault(); };
 canvas.onpointermove = e => {
-  if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; slideTo = null; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
+  if (!down || e.pointerId !== down.id) return; const [x, y] = local(e); if (S.lathe && down.wall) { setTool(view.nearWall(x, y).t); down.moved = true; return; } if (!grab) { if (!down.wall || Math.hypot(x - down.x, y - down.y) < 5) return; if (morph) return; slideTo = null; grab = { ...down.wall, from: S.pts, last: 0, at: view.toSection(down.x, down.y) }; ghost = S.pts; view.hold = true; }
   const q = view.toSection(x, y), dr = q[0] - grab.at[0], dz = q[1] - grab.at[1]; let lo = 0, hi = 1, p = pull(grab, dr, dz), stop = false; if (!ok(p)) { stop = true; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (ok(pull(grab, dr * m, dz * m))) lo = m; else hi = m; } p = pull(grab, dr * lo, dz * lo); }
   say(stop ? 'That is as far as we let a wall go. Thinner, thicker or sharper bends are hard to cast.' : S.mode === 'thick' ? 'Thicker walls usually ring higher.' : 'The sound is being worked out again as you drag.', stop); shape(p, { settle: false }); facts(); const now = performance.now(); if (now - grab.last > 1000) { if (!grab.last || amp(key(2, 1), now) < .3 * (S.sol?.modes.find(m => m.n === 2 && m.k === 1)?.last || 1) || now - grab.last > 1600) { grab.last = now; ring({ speed: .5 }); } }
 };
 canvas.onpointerup = canvas.onpointercancel = e => {
   if (!down || e.pointerId !== down.id) return; const d = down; down = null;
+  if (S.lathe && d.wall) { if (!d.moved) setTool(d.wall.t); return; }
   if (grab) { remember(grab.from); grab = null; ghost = null; S.after = () => { ring(); reshaped(); }; shape(S.pts); const l = S.later; S.later = null; l?.(); return; }
   if (e.type === 'pointercancel') return; const o = view.pickOutside(d.x, d.y); tap = { x: d.x, y: d.y, t: performance.now() }; ring(o ? { t: Math.min(.97, o.t), a: o.a, tapped: true } : { tapped: true });
 };
 let nudgeTimer = 0; canvas.onkeydown = e => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); return; } const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || morph) return; slideTo = null; e.preventDefault();
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ring(); return; } const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!d || morph) return; slideTo = null; e.preventDefault(); if (S.lathe) { setTool(S.lathe.t + .02 * (d[0] + d[1])); return; }
   if (d[1]) { const i = GRIPS.indexOf(keyed); keyed = GRIPS[Math.max(0, Math.min(2, i < 0 ? 0 : i + d[1]))]; say('Left and right arrows move the wall here.'); wake(); return; }
   keyed ??= GRIPS[0]; if (!nudgeTimer) remember(); const g = { t: keyed, n: normal(S.pts, keyed), side: 1, from: S.pts }, up = g.n[1] > Math.abs(g.n[0]), p = pull(g, up ? 0 : d[0] * .006, up ? d[0] * .006 : 0); if (ok(p)) { shape(p, { settle: false }); facts(); } else say('That is as far as we let a wall go.', true); clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => { nudgeTimer = 0; S.after = () => { ring(); reshaped(); }; shape(S.pts); }, 350);
 };
@@ -141,7 +145,7 @@ $('bend').onclick = () => setMode('bend'); $('thick').onclick = () => setMode('t
 // ---- moving from one bell to another, sounding all the way
 let morph = null;
 function go(pts, D, asked, done, soft = S.soft) {
-  const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
+  unlathe(); const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
   const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
 }
 let designer = null, job = 0;
@@ -180,9 +184,9 @@ function tell(m) {
   return `${t ? `${townName(t, p, rootName)}: ${names}.` : whole ? `${names}.` : `Near ${names}.`} ${kin(m.strange)}.${slip}${crack}`;
 }
 const tally = () => { $('been').textContent = been.size ? `${TOWNS.filter(t => been.has(t.join())).length} of ${TOWNS.length} places rung` : ''; };
+const TABS = { make: 'tabMake', atlas: 'tabMap', lathe: 'tabTurn' }, showTab = name => { for (const [k, t] of Object.entries(TABS)) { $(k).hidden = k !== name; $(t).setAttribute('aria-selected', String(k === name)); } document.body.classList.toggle('atlas', name !== 'make'); $('bend').parentElement.hidden = name === 'lathe'; S.tab = name; wake(); };
 function openMap(on) {
-  if (!on) stroll(false);
-  $('atlas').hidden = !on; $('make').hidden = on; $('tabMap').setAttribute('aria-selected', String(on)); $('tabMake').setAttribute('aria-selected', String(!on)); document.body.classList.toggle('atlas', on); if (!on) return;
+  if (!on) stroll(false); showTab(on ? 'atlas' : 'make'); if (!on) return;
   if (!window.ATLAS_DATA) { say('The map did not arrive with this copy of the page. Try opening the file in a browser.', true); return; }
   if (!atlas) { atlas = unpackAtlas(window.ATLAS_DATA); map = new AtlasMap($('map'), atlas); stats.atlas = atlas; stats.place = place; } map.resize(); tally(); chart(); say('Every point is a chord. Slide to hear its bell.');
 }
@@ -201,7 +205,7 @@ function glide(me) {
 // On a crack: hop between the two bells that ring the same notes.
 let twin = null; $('other').onclick = () => { if (!twin || !S.sol) return; const m = twin, o = m.other; remember(); audio(); twin = { ...m, pts: o.pts, f1: o.f1, strange: o.strange, cents: o.cents, other: { pts: m.pts, f1: m.f1, strange: m.strange, cents: m.cents } }; go(o.pts, o.f1 / homeHz, null, () => { say(`Nearly the same three notes, from another shape. ${kin(o.strange)}.`); chart(); }); };
 const mapXY = e => { const r = $('map').getBoundingClientRect(), [x, y] = map.at(e.clientX - r.left, e.clientY - r.top); return [Math.max(atlas.x0, Math.min(atlas.x1, x)), Math.max(atlas.y0, Math.min(atlas.y1, y))]; };
-function depart(keep = true) { morph = null; S.after = null; if (keep) { remember(); stroll(false); } S.asked = null; $('other').hidden = true; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p && !slideTo) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null, on: slideTo?.on }; }
+function depart(keep = true) { unlathe(); morph = null; S.after = null; if (keep) { remember(); stroll(false); } S.asked = null; $('other').hidden = true; const p = S.sol?.modes.find(o => o.n === 2 && o.k === 1); if (p && !slideTo) homeHz = midiToHz(Math.round(hzToMidi(p.f / S.D))); slideTo = { id: null, on: slideTo?.on }; }
 $('map').onpointerdown = e => { if (!S.sol) return; audio(); depart(); slideTo.id = e.pointerId; $('map').setPointerCapture(e.pointerId); travel(...mapXY(e)); e.preventDefault(); $('map').focus({ preventScroll: true }); };
 $('map').onpointermove = e => { if (slideTo?.id === e.pointerId && !slideTo.up) travel(...mapXY(e)); };
 const land = () => { const s = slideTo; if (!s) return; const at = s.on; if (at && !s.sea) { const w = at[0] > at[1], t = TOWNS.find(t => Math.hypot(t[0] - Math.min(...at), t[1] - Math.max(...at)) < .4 && atlas.at(t[0], t[1])); if (t) travel(...(w ? [t[1], t[0]] : t.slice(0, 2))); } s.up = true; s.sea = false; if (!s.running) { s.running = true; glide(s); } };
@@ -229,6 +233,49 @@ const roughTo = r => 1000 * Math.log(r / .3) / Math.log(40);
 $('rough').oninput = () => { if (!S.cast) return; S.cast.rough = .3 * 40 ** ($('rough').value / 1000); tune(); beats(); }; $('rough').onchange = () => ring();
 $('turn').oninput = () => { S.turn = view.turn = $('turn').value * Math.PI / 180; beats(); wake(); }; $('turn').onchange = () => ring();
 $('steady').onclick = () => { if (!S.cast || !S.sol) return; const M = five5().map(m => ({ n: m.n, d: pairOf(m), w: Math.min(1, m.f / S.D * pairOf(m).split * 3) })), cost = g => M.reduce((s, o) => s + o.w * (1 - Math.abs(2 * share(o.d, o.n, HOME - g * Math.PI / 180) - 1)), 0); let best = 0; for (let g = 0; g < 360; g++) if (cost(g) < cost(best) - 1e-9) best = g; $('turn').value = best; $('turn').oninput(); ring(); say('Turned to where the main tones waver least.'); };
+// ---- the lathe
+const NAMES = PARTIALS.map(p => p.name), CENT = 1200 / Math.LN2, ROW = [-30, 120], rowEls = PARTIALS.map(p => { const d = document.createElement('div'); d.className = 'tone'; d.innerHTML = `<span>${p.name}</span><div class="track"><i class="pull"></i><i class="goal"></i><i class="dot"></i></div><output></output>`; $('needles').append(d); return { d, pull: d.querySelector('.pull'), dot: d.querySelector('.dot'), out: d.querySelector('output') }; });
+const level = () => { try { return Math.min(4, Math.max(2, +localStorage.getItem('strickle-lathe') || 2)); } catch { return 2; } }, mm = v => `${(1000 * S.D * v).toFixed(1)} mm`;
+/** How sharp each of the five tones is against the plan, in cents. */
+const sharp = () => five5().map((m, i) => CENT * Math.log(m.f / S.D / S.lathe.goal[i]));
+/** What 1 deep at each height does to each tone. Worked out again for each newly solved shape. */
+function pulls() { const L = S.lathe; if (L.pullsFor !== S.sol) { L.pullsFor = S.sol; const skins = five5().map(m => skinEnergy(S.sol.grid, BRONZE, { n: m.n, lambda: (2 * Math.PI * m.raw.f) ** 2, x: m.x })); L.skins = skins; L.table = HEIGHTS.map(t => skins.map(k => Math.PI * effect(k, S.pts.length, t))); } return L; }
+function needles() {
+  const L = S.lathe; $('before').hidden = !!L; $('turning').hidden = !L; if (!L || !S.sol) return; pulls(); const c = sharp(), at = v => 100 * (Math.max(ROW[0], Math.min(ROW[1], v)) - ROW[0]) / (ROW[1] - ROW[0]);
+  c.forEach((v, i) => { const r = rowEls[i], to = v + CENT * Math.PI * effect(L.skins[i], S.pts.length, L.t) * .001 / S.D, a = at(Math.min(v, to)), b = at(Math.max(v, to)); r.dot.style.left = at(v) + '%'; r.pull.style.left = a + '%'; r.pull.style.width = b - a + '%'; r.out.textContent = Math.abs(v) < .5 ? '0 ct' : `${v < 0 ? '\u2212' : '+'}${Math.abs(v).toFixed(0)} ct`; r.d.classList.toggle('true', Math.abs(v) <= 5); r.d.classList.toggle('flat', v < -5); });
+  $('toolOut').textContent = L.t < .12 ? 'at the lip' : L.t < .3 ? 'above the lip' : L.t < .52 ? 'at the waist' : L.t < .7 ? 'at the shoulder' : 'in the crown'; $('toolAt').value = 100 * L.t;
+  $('shavings').textContent = L.passes ? `${L.passes} cut${L.passes > 1 ? 's' : ''}, ${kilos(Math.max(0, L.heavy - massOf(mesh(S.pts, S.D), 8700)))} of shavings.` : `This casting has ${L.lumps} thick places. Bring all five dots to the line, within 5 cents.`;
+}
+const setTool = t => { S.lathe.stop = 0; S.lathe.t = Math.max(.02, Math.min(.92, t)); needles(); wake(); };
+$('toolAt').oninput = () => setTool($('toolAt').value / 100);
+function unlathe() { if (!S.lathe) return; S.lathe = null; $('cutting').classList.remove('on'); needles(); }
+function castRough() {
+  if (!S.sol || morph) return; audio(); stroll(false); slideTo = null; const plan0 = S.lathe?.plan ?? S.pts, goal = S.lathe?.goal ?? five5().map(m => m.f / S.D), asked = S.asked; if (!S.lathe) remember(); const lumps = level(), { on, at } = rough(plan0, Math.random() * 2 ** 31 | 0, lumps), pts = line(plan0, on);
+  go(pts, S.D, asked, () => say('Out of the mould, and sharp. Pick a height on the wall, then hold to cut.')); S.lathe = { plan: plan0, goal, on, at, lumps, t: .3, passes: 0, hints: 0, heavy: massOf(mesh(pts, S.D), 8700), done: false }; needles();
+}
+$('roughGo').onclick = castRough; $('again').onclick = castRough;
+$('leave').onclick = () => { const L = S.lathe; if (!L) return; go(L.plan, S.D, S.asked, () => say('The bell as planned, before casting.')); };
+function chisel(last) {
+  const L = S.lathe, now = performance.now(); if (!L?.holding) return; const d = Math.min(Math.min(.05, (now - last) / 1000) * (.0003 + .0009 * Math.min(1, (now - L.from) / 1500)), L.stop ? L.stop - L.deep : 1), p = cut(S.pts, L.t, d); if (sample(p, L.t)[2] < .012) { release(); say('The wall is too thin to cut any further here.', true); return; }
+  const w = p.map((v, i) => S.pts[i][2] - v[2]); L.on = L.on.map((v, i) => v - w[i]); L.deep += d; shape(p, { settle: false }); facts(); if (now - L.rang > 1100) { L.rang = now; ring({ speed: .5 }); } say(`${mm(L.deep)} off here.`); wake(); if (L.stop && L.deep >= L.stop - 1e-7) { release(); return; } requestAnimationFrame(() => chisel(now));
+}
+const hold = () => { const L = S.lathe; if (!L || L.holding || morph || !S.sol) return; audio(); L.holding = true; L.deep = 0; L.from = performance.now(); L.rang = performance.now() - 700; L.passes++; $('cutting').classList.add('on'); chisel(performance.now()); };
+const release = () => { const L = S.lathe; if (!L?.holding) return; L.holding = false; L.stop = Math.max(0, (L.stop || 0) - L.deep); if (L.stop < 5e-5) L.stop = 0; $('cutting').classList.remove('on'); S.after = () => { ring(); judge(); }; shape(S.pts); };
+function judge() {
+  const L = S.lathe; if (!L) return; needles(); const c = sharp(), flat = NAMES.filter((_, i) => c[i] < -5), off = Math.max(...c.map(Math.abs));
+  if (off <= 5) { if (!L.done) { L.done = true; try { localStorage.setItem('strickle-lathe', String(Math.min(4, L.lumps + 1))); } catch { /* private window */ } } say(`In tune, every tone within ${off <= 1 ? 'a cent' : `${Math.ceil(off)} cents`}. ${L.passes} cut${L.passes > 1 ? 's' : ''}${L.hints ? '' : ' and no hints'}. ${L.lumps < 4 ? 'The next casting will be rougher.' : 'They come no rougher than that.'}`); return; }
+  if (flat.length) { const best = Math.max(...plan(pulls().table, c.map(v => v / CENT)).left.map(v => Math.abs(v * CENT))); say(best > 8 ? `The ${flat.join(' and the ')} went flat, and no cut can bring ${flat.length > 1 ? 'them' : 'it'} back. Cast again.` : `The ${flat.join(' and the ')} ${flat.length > 1 ? 'are' : 'is'} flat. A cut somewhere else might still save it.`, true); return; }
+  const worst = c.indexOf(Math.max(...c)); say(`The ${NAMES[worst]} is sharpest now, by ${c[worst].toFixed(0)} cents.`);
+}
+$('cutting').onpointerdown = e => { e.preventDefault(); $('cutting').setPointerCapture(e.pointerId); hold(); }; $('cutting').onpointerup = $('cutting').onpointercancel = $('cutting').onlostpointercapture = release; $('cutting').oncontextmenu = e => e.preventDefault();
+$('cutting').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hold(); } }; $('cutting').onkeyup = $('cutting').onblur = release;
+/** The gauge first: where is the wall still thicker than planned? If that is no help any more, the best cut by calculation. */
+$('hint').onclick = () => {
+  const L = S.lathe; if (!L || !S.sol) return; const c = sharp(); if (Math.max(...c.map(Math.abs)) <= 5) { say('Nothing more to do. It is in tune.'); return; }
+  const g = gauge(L.on, L.at), p = g.below > .0008 || g.depth < .0002 ? plan(pulls().table, c.map(v => v / CENT)) : g;
+  if (p.depth < 1e-5 || p !== g && Math.max(...p.left.map(v => Math.abs(v * CENT))) > 25) { say('No cut would help this one any more. Cast again.', true); return; } L.hints++; setTool(p.t); L.stop = p.depth; say(`Try here, about ${mm(p.depth)}. The tool will stop there by itself.`);
+};
+$('tabTurn').onclick = () => { stroll(false); showTab('lathe'); needles(); say(S.lathe ? 'Pick a height, then hold to cut.' : 'Here a bell is tuned after casting.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
 function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; const c = clash(S.pts, S.D); $('mould').textContent = c > 0 ? `This shape narrows above its lip: the core is ${(1000 * c).toFixed(c < .01 ? 1 : 0)} mm wider than the narrowest place in the outer mould below it. So the outer mould can't be lowered over the core in one piece. It would have to be made in halves and closed round it.` : 'The outer mould can be lowered over the core in one piece, as founders like it.'; }
