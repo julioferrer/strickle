@@ -41,18 +41,19 @@
         <p>Tap a tone above and it stays alone while you travel, so you can follow what one tone does.</p>
       </details></div>
     <div id="lathe" role="tabpanel" aria-labelledby="tabTurn" hidden>
-      <div id="before"><p>A bell never comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and the bell is flat for good.</p>
+      <div id="before"><p>A bell seldom comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and a tone goes flat, and there is seldom a way back.</p>
         <button type="button" id="roughGo" class="main">Cast it rough</button></div>
       <div id="turning" hidden>
         <div id="needles"></div>
         <div class="slide"><label for="toolAt">Tool</label><input id="toolAt" type="range" min="2" max="92"><output id="toolOut"></output></div>
         <div class="two"><button type="button" id="cutting" class="main">Hold to cut</button><button type="button" id="hint">Where next?</button></div>
         <p id="shavings"></p>
-        <div class="two"><button type="button" id="again">New casting</button><button type="button" id="leave">Back to the plan</button></div>
+        <div class="two"><button type="button" id="gauge" aria-pressed="true">Gauge: on</button><button type="button" id="again">New casting</button><button type="button" id="leave">Give up</button></div>
         <details><summary>How to tune it</summary>
-          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts, so look for the place that moves the sharp ones and spares the rest.</p>
-          <p>To do it by ear, tap a tone above. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
-          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
+          <p>The gauge shows, nine times enlarged, where the wall is thicker than planned. Find those places with the tool and cut them back.</p>
+          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts. Turn the gauge off and those bars are all you have: look for the place that moves the sharp tones and spares the rest. That is much harder.</p>
+          <p>To do it by ear, tap a tone's name. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
+          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up, and the bell is taken to be perfectly round, so it has no warble of its own to confuse the beats. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
       </div>
     </div>
     <div id="make" role="tabpanel" aria-labelledby="tabMake">
@@ -66,7 +67,7 @@
     </div>
     <details id="casting">
       <summary>Cast it in bronze</summary>
-      <p>So far your bell is perfectly round. No casting is. Where the wall comes out a hair thicker and thinner by turns, each tone splits into two that are almost the same, and they drift in and out of step. Bell people call it warble.</p>
+      <p>The bell you drew is perfectly round. No casting is. Where the wall comes out a hair thicker and thinner by turns, each tone splits into two that are almost the same, and they drift in and out of step. Bell people call it warble.</p>
       <div class="two"><button type="button" id="cast">Cast it</button><button type="button" id="round" hidden>Make it round</button></div>
       <div id="castOn" hidden>
         <ul id="beats"></ul>
@@ -74,7 +75,7 @@
         <div class="slide"><label for="rough">Uneven</label><input id="rough" type="range" min="0" max="1000"><output id="roughOut"></output></div>
         <button type="button" id="steady">Find the steadiest place</button>
         <p>Both tones of a pair have their own places round the bell. Strike where one of them stands still and only the other sounds, so it rings steady. Halfway between, they beat hardest. So turning the bell under its clapper changes the warble, and nothing else.</p>
-        <p>The flaws are drawn at random. At 0.04 mm on a 70 cm bell they split tones about as much as a real church bell of that size measured in 1983.</p>
+        <p>The flaws are drawn at random. At 0.04 mm on a 70 cm bell they split twelve tones about as much, taken together, as those of a real church bell of that size measured in 1983, though its lowest tones were steadier than these. The slider starts at twice that, to make it easy to hear.</p>
       </div>
     </details>
     <details id="foundry">
