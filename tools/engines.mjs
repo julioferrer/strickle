@@ -1,0 +1,37 @@
+// The other two browser engines, for the same checks: ENGINE=firefox (the installed Firefox, with an empty profile of its own) or ENGINE=webkit (Safari's engine, tools/webkit.swift). Nothing to download.
+// Both are silent for whoever sits at the machine: what a page sends to the speakers ends in a meter (window.__peak()) behind a closed tap.
+import { spawn, execFileSync } from 'node:child_process'; import { mkdtempSync, writeFileSync, rmSync, existsSync, statSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { createInterface } from 'node:readline';
+const STILL = `{const M=matchMedia.bind(window);window.matchMedia=q=>/reduced-motion/.test(q)?{matches:true,media:q,addEventListener(){},removeEventListener(){}}:M(q)}`;
+const FIRST = `window.__errors=[];addEventListener('error',e=>__errors.push(String(e.message)+' '+(e.filename||'').slice(0,40)+':'+e.lineno));addEventListener('unhandledrejection',e=>__errors.push('promise '+e.reason));{const E=console.error;console.error=(...a)=>{__errors.push(a.join(' '));E(...a)};const C=AudioNode.prototype.connect;AudioNode.prototype.connect=function(to,...a){if(to instanceof AudioDestinationNode){const x=this.context;if(x instanceof OfflineAudioContext)return C.call(this,to,...a);if(!x.__meter){x.__meter=x.createAnalyser();x.__meter.fftSize=8192;const g=x.createGain();g.gain.value=0;C.call(x.__meter,g);C.call(g,to);window.__meter=x.__meter}C.call(this,x.__meter);return to}return C.call(this,to,...a)};window.__peak=()=>{if(!window.__meter)return 0;const v=new Float32Array(8192);__meter.getFloatTimeDomainData(v);return v.reduce((m,s)=>Math.max(m,Math.abs(s)),0)}}`;
+const body = expr => `return JSON.stringify([await (0, eval)(${JSON.stringify(expr)}), window.__errors, performance.getEntriesByType('resource').map(r => r.name)] , (k, v) => v === undefined ? null : v)`;
+const tidy = (dir, proc) => async () => { proc.kill(); await new Promise(r => { if (proc.exitCode !== null || proc.signalCode) r(); else { proc.on('exit', r); setTimeout(() => { proc.kill('SIGKILL'); r(); }, 4000).unref(); } }); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
+// the few Chrome commands the checks use, in words the other engines understand
+const chromeWords = (run, pt, go, first) => async (method, a) => {
+  if (method === 'Input.dispatchMouseEvent' && a.type === 'mouseMoved') return pt('move', a.x, a.y);
+  if (method === 'Input.dispatchKeyEvent') return run(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('${a.type.toLowerCase()}', { key: '${a.key}', code: '${a.code}', bubbles: true, cancelable: true }))`);
+  if (method === 'Emulation.setEmulatedMedia') return first(STILL);
+  if (method === 'Page.navigate') return go(a.url);
+  if (method === 'Emulation.setCPUThrottlingRate') return;
+  throw new Error('only Chrome knows ' + method);
+};
+const both = (ask, pt, go, first) => { const errors = [], requests = [], run = async expr => { const [v, e, q] = JSON.parse(await ask(body(expr))); errors.splice(0, errors.length, ...(e ?? [])); requests.splice(0, requests.length, ...q); return v; }; return { errors, requests, run, pt, send: chromeWords(run, pt, go, first) }; };
+export async function webkit(url, { width, height }) {
+  const exe = 'out/webkit', src = 'tools/webkit.swift'; if (!existsSync(exe) || statSync(exe).mtimeMs < statSync(src).mtimeMs) { mkdirSync('out', { recursive: true }); execFileSync('swiftc', ['-O', src, '-o', exe], { stdio: 'inherit' }); }
+  const dir = mkdtempSync(join(tmpdir(), 'strickle-webkit-')); writeFileSync(join(dir, 'first.js'), FIRST); const proc = spawn(exe, [url, width, height, join(dir, 'first.js')], { stdio: ['pipe', 'pipe', 'ignore'] }); process.on('exit', () => proc.kill('SIGKILL'));
+  const queue = []; createInterface({ input: proc.stdout }).on('line', l => { const m = JSON.parse(l), w = queue.shift(); 'wrong' in m ? w[1](new Error(m.wrong)) : w[0](m.value); }); proc.on('exit', () => queue.splice(0).forEach(w => w[1](new Error('the window went away'))));
+  const wait = () => new Promise((ok, no) => queue.push([ok, no])), ask = (...a) => { const p = wait(); proc.stdin.write(JSON.stringify(a) + '\n'); return p; }; await wait();
+  return { ...both(s => ask('run', s), (t, x, y) => ask('pt', t, x, y), u => ask('go', u), s => ask('first', s)), shot: f => ask('shot', f), close: tidy(dir, proc) };
+}
+export async function firefox(url, { width, height, dpr = 1, app = '/Applications/Firefox.app/Contents/MacOS/firefox' }) {
+  const dir = mkdtempSync(join(tmpdir(), 'strickle-firefox-')); writeFileSync(join(dir, 'user.js'), Object.entries({ 'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false, 'toolkit.telemetry.enabled': false, 'app.update.enabled': false, 'app.normandy.enabled': false, 'browser.startup.page': 0, 'media.volume_scale': '0.0' }).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
+  const proc = spawn(app, ['--headless', '--no-remote', '--profile', dir, '--remote-debugging-port', '0', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] }); process.on('exit', () => proc.kill('SIGKILL'));
+  const ws = await new Promise((ok, no) => { let s = ''; proc.stderr.on('data', d => { s += d; const m = /BiDi listening on (ws:\/\/\S+)/.exec(s); if (m) ok(m[1]); }); setTimeout(() => no(new Error('Firefox did not start: ' + s.slice(-300))), 30000).unref(); });
+  const sock = new WebSocket(ws + '/session'); await new Promise((ok, no) => { sock.onopen = ok; sock.onerror = () => no(new Error('Firefox refused the connection')); }); let id = 0; const waiting = new Map();
+  sock.onmessage = e => { const m = JSON.parse(e.data), w = waiting.get(m.id); if (w) { waiting.delete(m.id); m.type === 'error' ? w[1](new Error(m.message)) : w[0](m.result); } };
+  const send = (method, params = {}) => new Promise((ok, no) => { waiting.set(++id, [ok, no]); sock.send(JSON.stringify({ id, method, params })); });
+  await send('session.new', { capabilities: {} }); const context = (await send('browsingContext.getTree')).contexts[0].context; await send('script.addPreloadScript', { functionDeclaration: `() => {${FIRST}}` });
+  await send('browsingContext.setViewport', { context, viewport: { width, height }, devicePixelRatio: dpr }); await send('browsingContext.navigate', { context, url, wait: 'complete' });
+  const ask = async s => { const r = await send('script.callFunction', { functionDeclaration: `async () => {${s}}`, awaitPromise: true, target: { context } }); if (r.type === 'exception') throw new Error(r.exceptionDetails.text); return r.result.value; };
+  const mouse = a => send('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: a }] }), to = (x, y) => ({ type: 'pointerMove', x: Math.round(x), y: Math.round(y) });
+  return { ...both(ask, (t, x, y) => mouse(t === 'down' ? [to(x, y), { type: 'pointerDown', button: 0 }] : t === 'up' ? [to(x, y), { type: 'pointerUp', button: 0 }] : [to(x, y)]), url => send('browsingContext.navigate', { context, url, wait: 'complete' }), s => send('script.addPreloadScript', { functionDeclaration: `() => {${s}}` })), shot: async f => writeFileSync(f, Buffer.from((await send('browsingContext.captureScreenshot', { context })).data, 'base64')), close: async () => { sock.close(); await tidy(dir, proc)(); } };
+}
