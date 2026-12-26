@@ -12,7 +12,7 @@ class Bell extends AudioWorkletProcessor {
   /** Each tone carries its own share of the volume (o.s), so that playing one tone alone never makes the others swell on their way out. */
   process(_, [[out, right]]) {
     const clock = this.now ?? (typeof currentTime === 'number' ? currentTime : 0); for (const h of this.hits) if (h.at === null) h.at = Math.min(0, -Math.round((h.when - clock) * sampleRate));
-    if (this.hushes?.length) this.hushes = this.hushes.filter(h => { if (h.when > clock) return true; for (const o of this.p.values()) if (o.free && h.slots.includes(o.slot)) o.D += h.rate; return false; });
+    if (this.hushes?.length) this.hushes = this.hushes.filter(h => { if (h.when > clock) return true; for (const o of this.p.values()) if (o.free && (!h.slots || h.slots.includes(o.slot))) o.D += h.rate; return false; });
     const n = out.length, k = 1 - Math.exp(-n / (.025 * sampleRate)), w0 = 2 * Math.PI / sampleRate, fast = this.quick > 0 ? 1 - Math.exp(-n / (.0012 * sampleRate)) : k; this.quick = Math.max(0, (this.quick || 0) - n); out.fill(0);
     for (const [id, o] of this.p) {
       const s0 = o.s, r0 = o.gr, i0 = o.gi; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; const to = o.free ? 1 : o.S * this.want; o.s = o.a * o.a + o.b * o.b < 1e-26 ? to : o.s + (to - o.s) * (to < o.s ? fast : k);
@@ -22,6 +22,7 @@ class Bell extends AudioWorkletProcessor {
       o.a = a; o.b = b;
     }
     for (const h of this.hits) h.at += n; this.hits = this.hits.filter(h => h.at < h.f.length);
+    let top = 0; for (let i = 0; i < n; i++) top = Math.max(top, Math.abs(out[i])); const g0 = this.turned ?? 1, need = top > .7 ? .7 / top : 1, g1 = this.turned = need < g0 ? need : Math.min(1, need, g0 + (1 - g0) * (1 - Math.exp(-n / (.5 * sampleRate)))); if (g0 < .9999 || g1 < .9999) for (let i = 0; i < n; i++) out[i] *= g0 + (g1 - g0) * Math.min(1, 4 * i / n);   // many bells at once: the volume steps back within a millisecond and returns over half a second
     for (let i = 0; i < n; i++) { const v = out[i]; out[i] = v > .7 ? .7 + .3 * Math.tanh((v - .7) / .3) : v < -.7 ? -.7 + .3 * Math.tanh((v + .7) / .3) : v; }
     if (right) right.set(out); return true;
   }

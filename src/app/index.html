@@ -14,7 +14,7 @@
   <section class="stage" id="stage" aria-label="The bell">
     <canvas id="bell" tabindex="0" role="button" aria-label="Bell. Press Enter to ring it, up and down arrows to choose a place on the wall, left and right arrows to move it."></canvas>
     <svg id="marks" aria-hidden="true"></svg>
-    <svg id="belfry" role="img" aria-label="The bells this tune needs, at their true sizes"></svg>
+    <svg id="belfry" role="group" aria-label="The bells this tune needs, at their true sizes"></svg>
     <h1>Strickle</h1>
     <p class="say" id="say" role="status">Starting. If this line stays, this viewer has stopped the page: open the file in a browser instead.</p>
     <div class="tools">
@@ -58,17 +58,19 @@
       </div>
     </div>
     <div id="carillon" role="tabpanel" aria-labelledby="tabPeal" hidden>
-      <div class="row"><select id="tune" aria-label="What to ring"><option value="chimes">Westminster chimes</option><option value="circle">Eleven strokes</option><option value="own">Your own chords</option></select><button type="button" id="play" class="main">Play</button></div>
+      <div class="row"><select id="tune" aria-label="What to ring"><option value="chimes">Westminster chimes</option><option value="note">One note, eight bells</option><option value="circle">Eleven strokes</option><option value="own">Your own chords</option></select><button type="button" id="play" class="main">Play</button></div>
       <div id="own" class="row" hidden><input id="prog" aria-label="Your chords" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Am F C G"></div>
-      <div class="seg" role="radiogroup" aria-label="Which bells ring"><button type="button" role="radio" id="whoOne">One bell</button><button type="button" role="radio" id="whoChurch">Church bells</button><button type="button" role="radio" id="whoMine">Yours</button></div>
+      <div class="seg" role="radiogroup" aria-label="Which bells ring"><button type="button" role="radio" id="whoOne">Chord bells</button><button type="button" role="radio" id="whoChurch">Church bells</button><button type="button" role="radio" id="whoMine">Yours</button></div>
       <p id="peal"></p>
       <div class="board"><button type="button" id="lower" aria-label="An octave lower">‹</button><div id="keys" role="group" aria-label="Keyboard"></div><button type="button" id="higher" aria-label="An octave higher">›</button></div>
       <button type="button" id="hushed" aria-pressed="false">Hush the last chord as the next one rings</button>
-      <details><summary>Why one bell?</summary>
+      <details><summary>What is a chord bell?</summary>
         <p>Every bell rings a chord of its own, and a church bell's is a minor one. Three of them together sound nine main tones, and many of those rub against each other.</p>
-        <p>A bell can also be shaped so that its own tones are the chord you want. Then one blow rings all three notes and there are no other bells to clash with. Here each chord gets a bell like that. Switch between the two while a tune plays: the notes asked for are the same.</p>
-        <p>By a standard measure of roughness, three church bells are three to seven times rougher than one such bell just after the blow, and five to eleven times after two seconds. We also tried three bells each shaped to fit the chord, and they were hardly smoother than church bells.</p>
-        <p>The keys ring the kind of bell chosen above. With One bell, they ring whichever chord sounded last, moved to that note. On a computer, the letters A to K play too.</p>
+        <p>A bell can also be shaped so that its own tones are the chord you want. Then one blow rings all three notes and there are no other bells to clash with. Switch between the two while a tune plays: the notes asked for are the same.</p>
+        <p>The dot shows where the clapper lands. A clapper usually strikes the thick lip, but there one of the three notes hardly speaks, because that part of the wall stays almost still for it. Struck about a fifth of the way up, all three ring out. So chord bells are struck higher, some of them with a harder clapper. The wall is thinner there than founders would like.</p>
+        <p>In “One note, eight bells” the main tone never changes. Only the bell does, and the chord with it.</p>
+        <p>By one common model of roughness, three church bells are two to five times rougher than a chord bell just after the blow, and five to sixteen times after two seconds. Most of that comes from ringing one bell instead of three: a church bell alone is about as smooth. What the shape adds is the chord you asked for. We also tried three bells each shaped to fit the chord, and they were only a little smoother than church bells.</p>
+        <p>The keys ring the kind of bell chosen above. With chord bells, they ring whichever chord sounded last, moved to that note. A bell has room for three notes, so sevenths and ninths leave some out. On a computer, the letters A to K play too.</p>
         <button type="button" id="midi">Connect a MIDI keyboard</button><p id="midiSay" role="status"></p>
         <p>Every bell is struck to sound about equally loud, and the smaller ones are exact small copies. Founders make their small bells heavier than that.</p></details>
     </div>

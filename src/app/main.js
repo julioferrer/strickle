@@ -10,6 +10,7 @@ import { startWorker, startSynth, how } from './host.js';
 import { unpackAtlas } from '../core/atlas.js';
 import { AtlasMap, TOWNS, townName } from './map.js';
 import { rough, line, cut, effect, plan, gauge, HEIGHTS, fine, coarse, thickest } from '../core/lathe.js';
+import { loudFor } from '../core/peal.js';
 import { Carillon } from './carillon.js';
 import { solid, stl, svgBoards, dxfBoards, zipOne, clash } from '../core/export.js';
 const $ = id => document.getElementById(id), key = (n, k) => n * 32 + k, still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,7 +41,7 @@ let ringing = new Map(), scaleQ = 0;                                       // id
 const beat = (m, now) => { const r = ringing.get(key(m.n, m.k)), d = pairOf(m); if (!r || !d || r.up === undefined) return 1; const u = r.up, l = 1 - u; return Math.sqrt(Math.max(0, u * u + l * l + 2 * u * l * Math.cos(2 * Math.PI * scaled(m).f * d.split * (now - r.s) / 1000))); };   // the pair drifting in and out of step
 const amp = (id, now) => { const r = ringing.get(id); return r ? r.q * Math.exp(-r.rate * (now - r.t) / 1000) : 0; };
 async function ring({ t = null, a = HOME, speed = 1, tapped = false } = {}) {
-  const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? (S.solo === null ? sol.bow : bestSpot()), spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
+  const sol = S.sol; if (!sol) return; const started = audio(), fs = ctx.sampleRate, at = t ?? (S.solo === null ? chordSpot(sol) : bestSpot()), spot = strikeShape(sol.grid, sol.modes, at), D = S.D, k = D ** -1.5, phi = spot.phi.map(v => v * k);
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
   sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; const d = pairOf(m), up = d ? share(d, m.n, a - S.turn) : 1; if (sol.playing.has(id)) { if (d) list.push([id, phi[i] * up], [id + TWIN, phi[i] * (1 - up)]); else list.push([id, phi[i]]); if (forked() && id === S.solo) list.push([id + FORK, phi[i]]); } ringing.set(id, { q: both, q0: both, t: now, rate: p.rate, s: now, up: d ? up : undefined }); top += q * m.big * k; });
@@ -84,6 +85,14 @@ function where(t) { if (S.solo !== null || !S.sol) return; if (t < .25) { say('S
 function solo(id) {
   S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; needles(); const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: bright parts swing in and out, the pale lines don\u2019t.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
   ring();
+}
+/** Where the clapper lands by itself: at the lip, or, for a bell made to ring a chord, where the faintest of the notes asked for comes out best. Found by trying real blows at this size, with this clapper. */
+function chordSpot(sol) {
+  const want = S.asked ? [0, 1, 2, 3, 4].filter(i => S.asked[i] !== null) : S.tab === 'atlas' ? [1, 2, 3] : []; if (want.length < 2 || S.lathe) return sol.bow; const id = [want, Math.round(24 * Math.log2(S.D)), S.soft.toFixed(3), pending > 0].join(); if (sol.spots?.[id]) return sol.spots[id];
+  const at = want.map(i => sol.modes.findIndex(m => m.n === PARTIALS[i].n && m.k === PARTIALS[i].k)); if (at.some(i => i < 0)) return sol.bow; const D = S.D, P = sol.modes.map(scaled), heard = sol.modes.map((m, i) => sol.playing.has(key(m.n, m.k)) ? Math.hypot(P[i].gr, P[i].gi) * aWeight(P[i].f) * loudFor(P[i].rate) : 0); let best = null;
+  const own = S.asked && (S.fitted || S.soft === CONTACT_SOFTNESS); for (const soft of own ? [CONTACT_SOFTNESS, .1] : [S.soft]) for (const t of [sol.bow, .14, .17, .2, .23, .26]) { const p = strikeShape(sol.grid, sol.modes, t), h = strike(P, p.phi.map(v => v * D ** -1.5), { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * soft }, bellRadius: Math.max(p.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, p) / D ** 3, dt: 1 / 192000, tMax: .04 }), L = heard.map((w, i) => (w * Math.hypot(h.a[i], h.b[i])) ** 2), least = Math.min(...at.map(i => L[i])) / L.reduce((a, b) => a + b, 0); if (!best || least > best.least * (soft === best.soft ? 1 : 1.6)) best = { t, least, soft }; }
+  if (own && !pending && S.soft !== best.soft) { S.soft = best.soft; S.fitted = best.soft !== CONTACT_SOFTNESS; $('hard').value = softToSlider(S.soft); hardText(); }   // a harder clapper, until the reader chooses one or asks for another bell
+  (sol.spots ??= {})[id] = best.t; return best.t;
 }
 /** Where on the wall the tone being heard alone answers best. */
 function bestSpot() { const m = S.sol.modes.find(o => key(o.n, o.k) === S.solo); let best = 0, t = S.sol.bow; if (m) for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } return t; }
@@ -147,8 +156,8 @@ $('bend').onclick = () => setMode('bend'); $('thick').onclick = () => setMode('t
 
 // ---- moving from one bell to another, sounding all the way
 let morph = null;
-function go(pts, D, asked, done, soft = S.soft) {
-  unlathe(); const from = pts.length > S.pts.length ? fine(S.pts) : S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
+function go(pts, D, asked, done, soft = S.fitted ? CONTACT_SOFTNESS : S.soft) {
+  S.fitted = false;  unlathe(); const from = pts.length > S.pts.length ? fine(S.pts) : S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
   const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
 }
 let designer = null, job = 0;
@@ -171,7 +180,7 @@ const DMIN = .12, DMAX = 3, sizeToSlider = D => 1000 * Math.log(D / DMIN) / Math
 let sliding = false; const slide = () => { if (!sliding) { sliding = true; if (!S.lathe) remember(); } if (morph) { const p = morph.pts; morph = null; S.after = null; shape(p); } };
 $('size').oninput = () => { slide(); slideTo = null; S.asked = null; say('Bigger bells ring lower. Every tone moves together.'); S.D = DMIN * (DMAX / DMIN) ** ($('size').value / 1000); tune(); cards(); facts(); wake(); }; $('size').onchange = () => { sliding = false; ring(); };
 const softToSlider = s => 1000 * Math.log(s / .001) / Math.log(1000), hardText = () => { $('hardOut').textContent = clap.find(([m]) => S.soft < m)[1]; }; $('hard').value = softToSlider(S.soft);
-$('hard').oninput = () => { slide(); S.soft = .001 * 1000 ** ($('hard').value / 1000); hardText(); }; $('hard').onchange = () => { sliding = false; ring(); };
+$('hard').oninput = () => { slide(); S.fitted = false; S.soft = .001 * 1000 ** ($('hard').value / 1000); hardText(); }; $('hard').onchange = () => { sliding = false; ring(); };
 // ---- the Atlas
 let atlas = null, map = null, slideTo = null, homeHz = 440;
 /** Where the present bell belongs: its second and third tones in semitones above the main one. */
@@ -284,7 +293,7 @@ $('hint').onclick = () => {
 $('tabPeal').onclick = () => { stroll(false); morph = null; if (S.lathe?.holding) release(); showTab('carillon'); node?.port.postMessage({ level: 0 }); peal.enter(); };
 /** The carillon has a worker of its own, started when it first needs one. */
 let caster = null, casts = 0; const orders = new Map(), order = job => new Promise((ok, no) => { caster ??= startWorker(WORKER_MAIN, m => { const o = orders.get(m.job); if (!o) return; orders.delete(m.job); if (m.v) o[0](m.v); else o[1](new Error(m.why)); }, why => { for (const o of orders.values()) o[1](new Error(why)); orders.clear(); caster?.terminate(); caster = null; }); orders.set(++casts, [ok, no]); caster.postMessage({ ...job, job: casts }); });
-const peal = stats.peal = new Carillon({ say, audio, sound: () => ({ ctx, node }), make: order, shape: () => coarse(S.pts), guess: (x, y) => { if (!atlas && window.ATLAS_DATA) atlas = unpackAtlas(window.ATLAS_DATA); return atlas?.at(x, y)?.q ?? null; } }, window.PEAL_DATA);
+stats.ring = ring; stats.levels = () => { const by = S.sol.play.map(m => { const p = scaled(m), r = ringing.get(key(m.n, m.k)); return [key(m.n, m.k), (r?.q0 ?? 0) * Math.hypot(p.gr, p.gi) * aWeight(p.f) * loudFor(p.rate)]; }); return PARTIALS.map(p => 20 * Math.log10((by.find(b => b[0] === key(p.n, p.k))?.[1] || 1e-9) / Math.max(...by.map(b => b[1])))); }; stats.spot = () => chordSpot(S.sol); const peal = stats.peal = new Carillon({ say, audio, sound: () => ({ ctx, node }), make: order, shape: () => coarse(S.pts), guess: (x, y) => { if (!atlas && window.ATLAS_DATA) atlas = unpackAtlas(window.ATLAS_DATA); return atlas?.at(x, y)?.q ?? null; } }, window.PEAL_DATA);
 $('tabTurn').onclick = () => { stroll(false); showTab('lathe'); needles(); say(S.lathe ? 'Pick a height, then hold to cut.' : 'Here a bell is tuned after casting.'); };
 // ---- taking the bell away
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
