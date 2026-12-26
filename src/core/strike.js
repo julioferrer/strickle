@@ -16,14 +16,14 @@ export function rigidCompliance({ R, Z, ns, nt }, rho, p) {
 }
 /** Strike. modes: [{f}], phi from strikeShape. Returns contact times and force, plus each mode's complex amplitude just after the clapper leaves:
  *  q_i(t) = Re[(a_i + i b_i) e^{-iω_i (t - end)}]. */
-export function strike(modes, phi, { mass, radius, speed = 1, bellRadius = Infinity, mat, clapper = IRON, rigid = 0, dt = 0, tMax = .03, keep = 0 }) {
+export function strike(modes, phi, { mass, radius, speed = 1, bellRadius = Infinity, mat, clapper = IRON, rigid = 0, dt = 0, tMax = .03, keep = 0, watch = 0 }) {
   const Es = 1 / ((1 - mat.nu ** 2) / mat.E + (1 - clapper.nu ** 2) / clapper.E), Rs = 1 / (1 / radius - 1 / bellRadius), k = 4 / 3 * Es * Math.sqrt(Rs), N = modes.length, w = Float64Array.from(modes, m => 2 * Math.PI * m.f);
   dt ||= Math.min(1 / (24 * Math.max(...modes.map(m => m.f))), 4e-6); const c = w.map(x => Math.cos(x * dt)), s = w.map(x => Math.sin(x * dt)), q = new Float64Array(N), v = new Float64Array(N);   // v = q'/ω
   let y = 0, vy = speed, X = 0, vX = 0, t = 0, F = 0, first = 0, last = 0, impulse = 0, peak = 0, touching = 0, bounces = 0, on = false; const force = [], history = [];
   while (t < tMax) {
     let u = X; for (let i = 0; i < N; i++) u += phi[i] * q[i];
     const d = y - u; F = d > 0 ? k * d * Math.sqrt(d) : 0; force.push(F);
-    if (F > 0) { last = t; touching += dt; impulse += F * dt; if (F > peak) peak = F; if (!on) { on = true; bounces++; } } else { on = false; if (t > last + 1.5 * (last - first) + 40 * dt) break; }
+    if (F > 0) { last = t; touching += dt; impulse += F * dt; if (F > peak) peak = F; if (!on) { on = true; bounces++; } } else { on = false; if (t > last + Math.max(watch, 1.5 * (last - first) + 40 * dt)) break; }
     vy -= F / mass * dt; y += vy * dt; vX += F * rigid * dt; X += vX * dt;
     for (let i = 0; i < N; i++) { const e = phi[i] * F / (w[i] * w[i]), a = q[i] - e, b = v[i]; q[i] = e + a * c[i] + b * s[i]; v[i] = b * c[i] - a * s[i]; }
     t += dt; if (keep && force.length % keep === 0) { const o = new Float64Array(2 * N); for (let i = 0; i < N; i++) { o[2 * i] = q[i]; o[2 * i + 1] = v[i]; } history.push(o); }

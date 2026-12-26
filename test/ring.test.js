@@ -1,4 +1,9 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { BASE } from '../src/core/design.js'; import { BRONZE } from '../src/core/fem.js'; import { bellModes } from '../src/core/voice.js'; import { strike, strikeShape, soundBow, rigidCompliance } from '../src/core/strike.js'; import { voice, render, strikeNote, wav, clapperFor } from '../src/core/ring.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { BASE } from '../src/core/design.js'; import { BRONZE } from '../src/core/fem.js'; import { bellModes, modesOf } from '../src/core/voice.js'; import { strike, strikeShape, soundBow, rigidCompliance } from '../src/core/strike.js'; import { voice, render, strikeNote, wav, clapperFor } from '../src/core/ring.js';
+test('modal mass of a thin ring matches the exact inextensional result', () => {   // shares nothing with our normalisation: a mode with radial part cos nθ moves M/2 (1 + 1/n²)
+  const a = .5, h = .01, ns = 8, nt = 1, R = [], Z = [], w = .01; for (let i = 0; i <= 2 * ns; i++) for (let j = 0; j <= 2 * nt; j++) { R.push(a + h * (.5 - j / 2 / nt)); Z.push(w * (i / 2 / ns)); }
+  const grid = { R: Float64Array.from(R), Z: Float64Array.from(Z), ns, nt }, M = 8700 * 2 * Math.PI * a * h * w;
+  for (const n of [2, 3, 4]) { const { modes } = modesOf(grid, BRONZE, { ns, nt, nMin: n, nMax: n, fMax: 5000 }); const best = Math.max(...modes.map(m => m.x[3 * (ns * 3 + 1)] ** 2)); assert.ok(Math.abs(best * M / 2 * (1 + 1 / n ** 2) - 1) < .01, `n=${n} ${best * M / 2 * (1 + 1 / n ** 2)}`); }
+});
 test('a strike conserves energy and momentum', () => {
   const D = .8, { grid, modes } = bellModes(BASE, D, BRONZE, { nMin: 0, nMax: 30, fMax: 9000, nt: 1 }), p = strikeShape(grid, modes, soundBow(BASE)), c = clapperFor(D), r = strike(modes, p.phi, { ...c, bellRadius: p.r, mat: BRONZE });
   let ring = 0; modes.forEach((m, i) => ring += .5 * (2 * Math.PI * m.f) ** 2 * (r.a[i] ** 2 + r.b[i] ** 2)); const lost = .5 * c.mass * (1 - r.rebound ** 2);

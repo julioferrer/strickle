@@ -46,17 +46,16 @@ out/venv/bin/python tools/crosscheck3d.py out/major.json 60 10 12    # 2m = 0, 6
 ## Sound: decay rates and contact time (protocol items 4 and 5)
 Measured values and pass marks were committed before this code existed (502b069). Run `npm run decay` and `npm run contact`.
 
-**Decay rates: FAILED as fixed in advance.** 8 of 12 partials within a factor of 2; all 12 were needed. Worst: the D6 bell's nominal, 5.3 times
-too fast. What did work: with no fitted radiation parameter the model reproduces the uneven pattern of the D5 bell, where the nominal dies fast,
-the twelfth slowly and the upper octave fast.
+**Decay rates: 11 of 12 partials within a factor of 2, so by the rule fixed in advance (all 12) it FAILED, narrowly.** The miss is the D6 bell's nominal, 2.25 times
+too fast. Ten of the twelve are within a factor of 1.42. The model reproduces the uneven pattern of the D5 bell, where the nominal dies fast, the
+twelfth slowly and the upper octave fast. The one fitted number, metal loss, comes out at 2.2e-4, close to published values for bells (roughly 2e-4 to 4e-4).
 
-**Contact time: 2 of 3 within 30%, so this FAILED too.** No fitted number anywhere. 1.2 m bell: 2.5 ms against 3.5. 0.20 m bell: 0.94 against 0.8.
-0.43 m bell: 1.85 ms from first touch to last, against 1.0 to 1.3. The model has the clapper touch twice there; time actually touching is 1.31 ms.
+**Contact time: FAILED, 0 of 3 within 30%.** Solid cast iron on bronze leaves the bell too soon: 1.05 ms against 3.5, 0.60 against 1.0 to 1.3, 0.46 against 0.8.
+Strike point, speed and how the bell is held don't explain it (each moves the time by a factor of 1.6 at most), nor do later touches: there are none within 12 ms.
+We don't know the cause. The instrument therefore uses a **fitted** contact softness, 0.03 of cast iron's stiffness, which gives 3.0, 1.38 and 0.77 ms. One number
+fitting three bells is encouraging, but it is a fit and not a test. It decides how bright the strike sounds.
 
-**Likely reason for both (found afterwards, so it is an explanation and not a pass).** We scaled one large-bell shape down. Real small bells are cast
-much heavier for their size: mass over diameter cubed is 550 kg/m3 at 1.2 m, 742 at 0.43 m and 962 at 0.20 m in Fletcher's table. With the wall 1.4 times
-thicker, all six partials of the D6 bell fall between 1.05 and 1.9 times the measured rate (`tools/decay-why.mjs`). With the wall 1.3 times thicker the 0.43 m bell weighs
-61 kg (real: 59) and its contact time passes, and so does the 0.20 m bell. The 1.2 m bell needs no thickening, and fails with it.
-Prime and tierce of D5 stay about twice too fast whatever the thickness. That is unexplained.
-
-**Metal loss** is the one fitted number: 4e-5 on these bells. The instrument uses 1e-4, labelled empirical, because published figures for real bells are higher.
+**Correction.** The first version of this section (commit 065113b onwards) said 8 of 12 and 2 of 3, and blamed walls too thin for small bells. That was wrong. The shapes of
+the modes were scaled as if each had 1/pi of its real mass, so sound drained energy pi times too fast and the bell gave way too easily, which flattered the contact times.
+A reviewer found it by integrating round the axis. Our energy test had missed it because it made the same assumption. A thin-ring test against an exact formula now guards it.
+Frequencies were never affected.
