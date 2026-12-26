@@ -2,7 +2,7 @@
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%}
 body{font:400 16px/1.35 Optima,Candara,"Noto Sans",system-ui,sans-serif;color:var(--ink);background:var(--wall);min-height:100dvh;-webkit-tap-highlight-color:transparent}
-main{display:grid;grid-template-rows:minmax(330px,1fr) auto;min-height:100dvh;max-width:560px;margin:auto}
+main{padding-top:env(safe-area-inset-top);display:grid;grid-template-rows:minmax(330px,1fr) auto;min-height:100dvh;max-width:560px;margin:auto}
 .stage{position:relative;overflow:hidden;background:radial-gradient(ellipse 75% 60% at 42% 45%,var(--wall2),var(--wall));user-select:none;-webkit-user-select:none}
 #bell,#marks{position:absolute;left:0;top:44px;width:100%;height:calc(100% - 108px)}
 #bell{touch-action:none;cursor:pointer;outline:none}#bell:focus-visible{outline:2px solid var(--verd);outline-offset:-4px}

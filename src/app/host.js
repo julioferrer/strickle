@@ -11,7 +11,7 @@ export function startWorker(main, onmessage, onerror) {
   let real = null, dead = false, wait = []; const me = { postMessage: d => { if (real) real(d); else wait.push(d); }, terminate: () => { dead = true; me.stop?.(); } };
   find(main).then(url => {
     if (dead) return; if (url) { const w = new Worker(url); w.onmessage = e => { if (!dead) onmessage(e.data, me); }; w.onerror = e => onerror(e.message); me.stop = () => w.terminate(); real = d => w.postMessage(d); }
-    else { const scope = { postMessage: d => { setTimeout(() => { if (!dead) onmessage(d, me); }); } }; main(scope); real = d => { setTimeout(() => { if (dead) return; try { scope.onmessage({ data: d }); } catch (e) { onerror(e.message); } }, 4); }; }
+    else { const scope = { shared: true, postMessage: d => { setTimeout(() => { if (!dead) onmessage(d, me); }); } }; main(scope); real = d => { setTimeout(() => { if (dead) return; try { scope.onmessage({ data: d }); } catch (e) { onerror(e.message); } }, 4); }; }
     wait.forEach(d => real(d)); wait = [];
   }); return me;
 }
@@ -20,6 +20,6 @@ const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 export async function startSynth(ctx, main) {
   const text = `(${main})(AudioWorkletProcessor, registerProcessor, sampleRate)`;
   if (ctx.audioWorklet) for (const i of [1, 0]) try { await within(ctx.audioWorklet.addModule(forms[i](text)), 1500); const n = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); how.sound = ['blob', 'data'][i]; return n; } catch { /* next */ }
-  let Kind; main(class { constructor() { this.port = { postMessage() {} }; } }, (_, c) => { Kind = c; }, ctx.sampleRate); const bell = new Kind(), n = ctx.createScriptProcessor(1024, 1, 2); n.onaudioprocess = e => bell.process([], [[e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)]]);
+  let Kind; main(class { constructor() { this.port = { postMessage() {} }; } }, (_, c) => { Kind = c; }, ctx.sampleRate); const bell = new Kind(), n = ctx.createScriptProcessor(4096, 1, 2); n.onaudioprocess = e => { const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1); for (let o = 0; o < L.length; o += 128) bell.process([], [[L.subarray(o, o + 128), R.subarray(o, o + 128)]]); };   // short blocks, as on the audio thread
   how.sound = 'page'; const box = { postMessage: d => bell.port.onmessage({ data: d }) }; try { Object.defineProperty(n, 'port', { value: box }); } catch { n.port = box; } return n;
 }

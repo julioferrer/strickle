@@ -73,11 +73,12 @@ export function solveLinear(A, b) {                                         // C
 }
 /** `near`: shape numbers to stay close to; `muEnd`: how firmly, once on target.
  *  target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
-export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
+export function* descending(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
+    yield;
     const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > flat * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
@@ -85,7 +86,7 @@ export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter 
     let ok = false;
     for (let t = 0; t < 7 && !ok; t++) {
       const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
-      const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
+      if (t) yield; const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
       if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
     }
     if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
@@ -93,11 +94,14 @@ export function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter 
   }
   return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents, W), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }
+/** The long searches are written as generators that pause every few milliseconds, so that a page without workers can keep the sound going. `drain` runs one straight through. */
+export const drain = g => { let s; do s = g.next(); while (!s.done); return s.value; };
+export const descend = (...a) => drain(descending(...a)), descendFine = (...a) => drain(descendingFine(...a)), designNotes = (...a) => drain(designingNotes(...a));
 /** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
-export function descendFine(target, opt = {}) {
+export function* descendingFine(target, opt = {}) {
   const W = opt.weights ?? WEIGHTS, tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = opt.offset ? target.map((t, i) => t === null ? null : t + opt.offset[i]) : target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
   for (let round = 0; round < 5; round++) {
-    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
+    r = yield* descending(aim, { ...opt, q0, mu0 }); if (!r) break; yield;
     const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents, W);
     if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1, offset: aim.map((a, i) => a === null ? 0 : a - target[i]) };
     if (worst <= 2 * tol) break;
@@ -114,16 +118,16 @@ export function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}
 }
 /** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
  *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
-export function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
+export function* designingNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
   let best = null, tries = 0;
-  const attempt = (pl, target, q0) => {
-    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
+  const attempt = function* (pl, target, q0) {
+    tries++; const r = yield* descendingFine(target, { ...opt, q0 }); if (!r) return false;
     const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
     if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
   };
-  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };
-  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
+  const both = function* (pl, q0) { const same = pl.fill.every((x, i) => x === pl.asked[i]); return (yield* attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0)) || (!same && (yield* attempt(pl, pl.asked, q0))) || (upper && (yield* attempt(pl, pl.fill, q0))); };
+  for (const pl of places.slice(0, wide)) if (yield* both(pl, null)) return { ...best, tries };
   let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
-  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
+  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (yield* attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
   return best && { ...best, tries };
 }

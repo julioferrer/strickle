@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Strickle</title>
+<meta name="claude:search" content="Strickle, a foundry for bells that never existed. Bend a bronze bell and hear it, name a chord and get the bell that rings it, or travel a map of 3112 possible bells.">
 <meta name="description" content="Shape a bronze bell and hear it change, or name a chord and find the bell that rings it.">
 <meta name="theme-color" content="#c3d0c9">
 <style>:root{--wall:#c3d0c9;--wall2:#d5dfd9;--ink:#15302b;--dim:#48635c;--line:#8fa69d;--verd:#2f6f63;--cut:#a9591c;--stop:#8c2f1b;--card:#e2e9e4;color-scheme:light}
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%}
 body{font:400 16px/1.35 Optima,Candara,"Noto Sans",system-ui,sans-serif;color:var(--ink);background:var(--wall);min-height:100dvh;-webkit-tap-highlight-color:transparent}
-main{display:grid;grid-template-rows:minmax(330px,1fr) auto;min-height:100dvh;max-width:560px;margin:auto}
+main{padding-top:env(safe-area-inset-top);display:grid;grid-template-rows:minmax(330px,1fr) auto;min-height:100dvh;max-width:560px;margin:auto}
 .stage{position:relative;overflow:hidden;background:radial-gradient(ellipse 75% 60% at 42% 45%,var(--wall2),var(--wall));user-select:none;-webkit-user-select:none}
 #bell,#marks{position:absolute;left:0;top:44px;width:100%;height:calc(100% - 108px)}
 #bell{touch-action:none;cursor:pointer;outline:none}#bell:focus-visible{outline:2px solid var(--verd);outline-offset:-4px}
@@ -106,12 +107,13 @@ details{border-top:1px solid var(--line);padding-top:8px;font-size:15px;line-hei
     </details>
     <details>
       <summary>What am I hearing?</summary>
-      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one and watch the rim: that is the movement making the sound, slowed down and enlarged.</p>
+      <p>A struck bell bends in many ways at once. Each way has its own pitch, set by how thick and how curved the wall is, so a bell rings a whole chord. The five tones above are the main ones, with the names founders give them. Tap one to see how the wall moves to make it. Pale lines mark where the bell stands still for that tone; between them it swings in and out, bright where it moves most. Neighbouring parts always go opposite ways. The movement is slowed down and enlarged: a real bell moves by hundredths of a millimetre.</p>
       <p>Your ear also makes a single note out of the higher tones, which is why a bell can seem to sing a pitch that no part of it is ringing.</p>
       <p>ct means cents: hundredths of the step from one piano key to the next.</p>
       <h2>What is calculated, and what isn't</h2>
       <p>Nothing is recorded. The pitches come from solving how solid bronze bends, and the loudness and fading from how the wall pushes the air, for a listener 5 metres away in the open. Three numbers are fitted to measurements of real bells: how fast bronze itself loses sound, how softly a clapper lands, and how big the clapper is. Playback is evened out, so a big bell isn't louder here than a small one.</p>
       <p>These are predictions. A real casting would come out slightly different. Tuning bells by computer isn't new: a team in Eindhoven made major-third bells this way in the 1980s, and McLachlan and Hasell have designed harmonic bells in Australia.</p>
+      <p id="where"></p>
     </details>
   </section>
 </main>
@@ -502,11 +504,12 @@ function solveLinear(A, b) {                                         // Cholesky
 }
 /** `near`: shape numbers to stay close to; `muEnd`: how firmly, once on target.
  *  target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
-function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
+function* descending(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
+    yield;
     const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > flat * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
@@ -514,7 +517,7 @@ function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, t
     let ok = false;
     for (let t = 0; t < 7 && !ok; t++) {
       const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
-      const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
+      if (t) yield; const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
       if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
     }
     if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
@@ -522,11 +525,14 @@ function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, t
   }
   return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents, W), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }
+/** The long searches are written as generators that pause every few milliseconds, so that a page without workers can keep the sound going. `drain` runs one straight through. */
+const drain = g => { let s; do s = g.next(); while (!s.done); return s.value; };
+const descend = (...a) => drain(descending(...a)), descendFine = (...a) => drain(descendingFine(...a)), designNotes = (...a) => drain(designingNotes(...a));
 /** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
-function descendFine(target, opt = {}) {
+function* descendingFine(target, opt = {}) {
   const W = opt.weights ?? WEIGHTS, tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = opt.offset ? target.map((t, i) => t === null ? null : t + opt.offset[i]) : target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
   for (let round = 0; round < 5; round++) {
-    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
+    r = yield* descending(aim, { ...opt, q0, mu0 }); if (!r) break; yield;
     const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents, W);
     if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1, offset: aim.map((a, i) => a === null ? 0 : a - target[i]) };
     if (worst <= 2 * tol) break;
@@ -543,21 +549,21 @@ function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}) {
 }
 /** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
  *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
-function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
+function* designingNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
   let best = null, tries = 0;
-  const attempt = (pl, target, q0) => {
-    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
+  const attempt = function* (pl, target, q0) {
+    tries++; const r = yield* descendingFine(target, { ...opt, q0 }); if (!r) return false;
     const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
     if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
   };
-  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };
-  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
+  const both = function* (pl, q0) { const same = pl.fill.every((x, i) => x === pl.asked[i]); return (yield* attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0)) || (!same && (yield* attempt(pl, pl.asked, q0))) || (upper && (yield* attempt(pl, pl.fill, q0))); };
+  for (const pl of places.slice(0, wide)) if (yield* both(pl, null)) return { ...best, tries };
   let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
-  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
+  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (yield* attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
   return best && { ...best, tries };
 }
 
-return { designNotes, partialsFine, PARTIALS, UPPER };
+return { designingNotes, partialsFine, PARTIALS, UPPER };
 })();
 const m4 = (() => {
 
@@ -642,9 +648,11 @@ const { surface, radiate, AIR } = m4;
 /** Every mode up to fMax, harmonics nMin..nMax (0 breathing and twisting, 1 swinging, 2 and up the ringing ones), for a bell hanging free.
  *  Shapes are scaled to unit modal mass over the whole solid. The solver leaves out the factor from going round the axis (π, or 2π for n = 0), so it is put in here. */
 function bellModes(pts, D, mat = BRONZE, opt = {}) { const { ns = 40, nt = 2 } = opt; return modesOf(mesh(pts, D, ns, nt), mat, { ...opt, ns, nt, size: D }); }
-function modesOf(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
+const modesOf = (...a) => { const g = findingModes(...a); let s; do s = g.next(); while (!s.done); return s.value; };
+/** The same as a generator, pausing after each harmonic. */
+function* findingModes(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
   const s = new BellSolver(ns, nt); s.assemble(g.R, g.Z, mat); const out = [];
-  for (let n = nMin; n <= nMax; n++) { let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
+  for (let n = nMin; n <= nMax; n++) { yield; let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
   return { grid: g, modes: out.sort((a, b) => a.f - b.f) };
 }
 /** The bell's skin as a closed chain of nodes: up the outside, down the inside, across the lip. `skip` thins it (must divide 2 ns). */
@@ -657,7 +665,7 @@ function radiateMode(surf, mode, air = AIR) {
 }
 const DB = 20 / Math.LN10;                                         // amplitude decay rate 1/s -> dB/s
 
-return { bellModes, skinSurface, radiateMode };
+return { bellModes, skinSurface, radiateMode, findingModes };
 })();
 const m6 = (() => {
 const { sample } = m1;
@@ -757,16 +765,18 @@ return { voice, render, wav };
 const m8 = (() => {
 const { BellSolver, BRONZE } = m0;
 const { mesh } = m1;
-const { designNotes, partialsFine, PARTIALS, UPPER } = m3;
+const { designingNotes, partialsFine, PARTIALS, UPPER } = m3;
 const { voice, render, wav } = m7;
-const { bellModes, skinSurface, radiateMode } = m5;
+const { findingModes, skinSurface, radiateMode } = m5;
 // Runs in web workers, or inside the page where workers are refused (see host.js); `self` is whichever it is. Everything is solved for a bell of mouth diameter 1 m; the page scales it to size.
 
 
 
 
 
-const quick = new BellSolver(20, 1), MAIN = [...PARTIALS, ...UPPER], tick = () => new Promise(r => setTimeout(r)); let want = null, busy = false;
+const quick = new BellSolver(20, 1), MAIN = [...PARTIALS, ...UPPER], tick = () => new Promise(r => setTimeout(r)), t1 = () => performance.now(); let want = null, busy = false;
+/** Runs a pausing search. Inside the page (self.shared) it hands over every few milliseconds, else the sound would stall. */
+async function through(g, stop = () => false) { let t = t1(); for (;;) { const s = g.next(); if (s.done) return s.value; if (stop()) return null; if (self.shared && t1() - t > 6) { await tick(); t = t1(); } } }
 function solveQuick(pts) { const g = mesh(pts, 1, 20, 1), out = []; quick.assemble(g.R, g.Z, BRONZE); for (let n = 2; n <= 8; n++) quick.modes(n, 4, { shiftHz: 60, steps: 20, vectors: false }).forEach((m, k) => out.push([n, k, m.f])); return out; }
 async function run() {
   if (busy) return; busy = true;
@@ -774,7 +784,7 @@ async function run() {
     const job = want; want = null; let modes; const t0 = performance.now();
     try { modes = solveQuick(job.pts); } catch (e) { self.postMessage({ type: 'fail', gen: job.gen, why: e.message }); continue; }
     self.postMessage({ type: 'quick', gen: job.gen, sent: job.sent, modes, ms: performance.now() - t0 }); await tick(); if (want || !job.settle) continue;
-    const { grid, modes: all } = bellModes(job.pts, 1, BRONZE, { ns: 20, nt: 1, nMin: 0, nMax: 30, fMax: job.fMax }); await tick(); if (want) continue;
+    const got = await through(findingModes(mesh(job.pts, 1, 20, 1), BRONZE, { ns: 20, nt: 1, nMin: 0, nMax: 30, fMax: job.fMax }), () => want && self.shared); await tick(); if (want || !got) continue; const { grid, modes: all } = got;
     const fine = partialsFine(job.pts, 1, BRONZE, 7), fix = MAIN.map((p, i) => { const m = all.find(o => o.n === p.n && o.k === p.k); return [p.n, p.k, m ? fine[i] / m.f : 1]; });
     self.postMessage({ type: 'full', gen: job.gen, grid, modes: all, fix, ms: performance.now() - t0 });
   }
@@ -785,7 +795,7 @@ self.onmessage = ({ data: m }) => {
   if (m.type === 'shape') { want = m; run(); }
   if (m.type === 'rad') { const surf = skinSurface(m.grid, 2), r = radiateMode(surf, m.mode), g = r.at(5, 0); self.postMessage({ type: 'rad', gen: m.gen, id: m.id, rad: r.rate, gain: g }); }
   if (m.type === 'sound') { const w = wav(render(voice(m.pts, m.D, { softness: m.soft }), m.seconds), 48000); self.postMessage({ type: 'sound', bytes: w.bytes }, [w.bytes.buffer]); }
-  if (m.type === 'design') { const r = designNotes(m.places, { onTry: n => self.postMessage({ type: 'try', job: m.job, n }) }); self.postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }); }
+  if (m.type === 'design') through(designingNotes(m.places, { onTry: n => self.postMessage({ type: 'try', job: m.job, n }) })).then(r => self.postMessage({ type: 'design', job: m.job, r: r && { pts: r.pts, f: r.f, asked: r.asked, off: r.off, tries: r.tries } }));
 };
 
 return {  };
@@ -794,24 +804,25 @@ return {  };
 }, SYNTH_MAIN = function (AudioWorkletProcessor, registerProcessor, sampleRate) {
 // AudioWorklet: the bell itself. One damped resonator per partial, pushed by the clapper's force. Striking a ringing bell adds to what is already there.
 class Bell extends AudioWorkletProcessor {
-  constructor() { super(); this.p = new Map(); this.hits = []; this.level = 0; this.want = 0; this.meter = 0; this.port.onmessage = e => this.on(e.data); }
+  constructor() { super(); this.p = new Map(); this.hits = []; this.want = 0; this.meter = 0; this.port.onmessage = e => this.on(e.data); }
   on(m) {
-    if (m.tune) { const seen = new Set(); for (const [id, f, rate, gr, gi, solo] of m.tune) { seen.add(id); const o = this.p.get(id); if (o) { o.F = f; o.D = rate; o.GR = gr; o.GI = gi; o.S = solo; } else this.p.set(id, { a: 0, b: 0, f, F: f, d: rate, D: rate, gr, GR: gr, gi, GI: gi, s: solo, S: solo }); } for (const [id, o] of this.p) if (!seen.has(id)) { o.S = 0; if (o.s < 1e-3) this.p.delete(id); } }
-    if (m.level !== undefined) { this.want = m.level; if (!this.level) this.level = m.level; }
-    if (m.force) { for (const [id, phi] of m.phi) { const o = this.p.get(id); if (o) o.phi = phi; } this.hits.push({ f: m.force, at: 0, phi: new Map(m.phi) }); }
+    if (m.tune) { const seen = new Set(); for (const [id, f, rate, gr, gi, solo] of m.tune) { seen.add(id); const o = this.p.get(id); if (o) { o.F = f; o.D = rate; o.GR = gr; o.GI = gi; o.S = solo; } else this.p.set(id, { a: 0, b: 0, f, F: f, d: rate, D: rate, gr, GR: gr, gi, GI: gi, s: 0, S: solo }); } for (const [id, o] of this.p) if (!seen.has(id)) { o.S = 0; if (o.s < 1e-3) this.p.delete(id); } }
+    if (m.level !== undefined) { this.want = m.level; }
+    if (m.force) { for (const [id, phi] of m.phi) { const o = this.p.get(id); if (o) o.phi = phi; } this.hits.push({ f: m.force, at: -Math.round(.006 * sampleRate), phi: new Map(m.phi) }); this.quick = Math.round(.006 * sampleRate); }   // the volume gets 6 ms to come down before the blow lands
     if (m.damp) this.damp = m.damp;
   }
+  /** Each tone carries its own share of the volume (o.s), so that playing one tone alone never makes the others swell on their way out. */
   process(_, [[out, right]]) {
-    const n = out.length, k = 1 - Math.exp(-n / (.025 * sampleRate)), w0 = 2 * Math.PI / sampleRate, l0 = this.level; this.level += (this.want - this.level) * k; const dl = (this.level - l0) / n; out.fill(0);
+    const n = out.length, k = 1 - Math.exp(-n / (.025 * sampleRate)), w0 = 2 * Math.PI / sampleRate, fast = this.quick > 0 ? 1 - Math.exp(-n / (.0012 * sampleRate)) : k; this.quick = Math.max(0, (this.quick || 0) - n); out.fill(0);
     for (const [id, o] of this.p) {
-      const s0 = o.s, r0 = o.gr, i0 = o.gi; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; o.s += (o.S - o.s) * k;
+      const s0 = o.s, r0 = o.gr, i0 = o.gi; o.f += (o.F - o.f) * k; o.d += (o.D - o.d) * k; o.gr += (o.GR - o.gr) * k; o.gi += (o.GI - o.gi) * k; const to = o.S * this.want; o.s = o.a * o.a + o.b * o.b < 1e-26 ? to : o.s + (to - o.s) * (to < o.s ? fast : k);
       const w = o.f * w0, e = Math.exp(-(o.d + (this.damp || 0)) / sampleRate), c = Math.cos(w) * e, s = Math.sin(w) * e, ds = (o.s - s0) / n, dr = (o.gr - r0) / n, di = (o.gi - i0) / n; let { a, b } = o, g = s0, gr = r0, gi = i0; const kick = this.hits.filter(h => h.phi.has(id)).map(h => [h.f, h.at, h.phi.get(id) / (2 * Math.PI * o.f * sampleRate)]);
       if (!kick.length && a * a + b * b < 1e-26) { o.a = o.b = 0; continue; }
-      for (let i = 0; i < n; i++) { const x = a * c + b * s; b = b * c - a * s; a = x; for (const [f, at, q] of kick) if (at + i < f.length) b += f[at + i] * q; g += ds; gr += dr; gi += di; out[i] += g * (gr * b + gi * a); }
+      for (let i = 0; i < n; i++) { const x = a * c + b * s; b = b * c - a * s; a = x; for (const [f, at, q] of kick) if (at + i >= 0 && at + i < f.length) b += f[at + i] * q; g += ds; gr += dr; gi += di; out[i] += g * (gr * b + gi * a); }
       o.a = a; o.b = b;
     }
     for (const h of this.hits) h.at += n; this.hits = this.hits.filter(h => h.at < h.f.length);
-    for (let i = 0; i < n; i++) { const v = out[i] * (l0 + dl * i); out[i] = v > .7 ? .7 + .3 * Math.tanh((v - .7) / .3) : v < -.7 ? -.7 + .3 * Math.tanh((v + .7) / .3) : v; }
+    for (let i = 0; i < n; i++) { const v = out[i]; out[i] = v > .7 ? .7 + .3 * Math.tanh((v - .7) / .3) : v < -.7 ? -.7 + .3 * Math.tanh((v + .7) / .3) : v; }
     if (right) right.set(out); return true;
   }
 }
@@ -1201,11 +1212,12 @@ function solveLinear(A, b) {                                         // Cholesky
 }
 /** `near`: shape numbers to stay close to; `muEnd`: how firmly, once on target.
  *  target: semitones [hum, prime, tierce, quint, nominal], null = free. Returns { pts, cents, worst, move, iterations }. */
-function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
+function* descending(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, tol = .5, mu0 = 25, weights: W = WEIGHTS, near = null, muEnd: MU = 1.5, flat = .97 } = {}) {
   const nq = 3 * base.length; let q = q0 ? q0.slice() : new Array(nq).fill(0), mu = mu0, lm = 1, it = 0;
   let c = evaluate(q, target, mu, base, mat, true, W, near); if (!c) return null;
   let last = Infinity;
   for (; it < maxIter; it++) {
+    yield;
     const w = worstOf(c.cents, W); if (w <= tol && mu <= MU && c.cost > flat * last) break;
     last = mu <= MU ? c.cost : Infinity;
     const A = Array.from({ length: nq }, () => new Float64Array(nq)), b = new Float64Array(nq);
@@ -1213,7 +1225,7 @@ function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, t
     let ok = false;
     for (let t = 0; t < 7 && !ok; t++) {
       const d = solveLinear(A.map((r, i) => { const o = r.slice(); o[i] += lm; return o; }), b), big = Math.max(...d.map(Math.abs)), s = Math.min(1, 1.2 / big), q2 = q.map((x, i) => x + s * d[i]);
-      const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
+      if (t) yield; const c2 = evaluate(q2, target, mu, base, mat, false, W, near);
       if (c2 && c2.cost < c.cost) { q = q2; lm = Math.max(lm / 5, 1e-3); ok = true; } else lm *= 6;
     }
     if (!ok) { if (mu < .5 || (w <= tol && mu <= MU)) break; lm = 1; }
@@ -1221,11 +1233,14 @@ function descend(target, { base = BASE, q0 = null, mat = BRONZE, maxIter = 45, t
   }
   return { q, pts: c.pts, cents: c.cents, f: c.f, worst: worstOf(c.cents, W), move: Math.sqrt(q.reduce((s, x) => s + x * x, 0) / nq), iterations: it };
 }
+/** The long searches are written as generators that pause every few milliseconds, so that a page without workers can keep the sound going. `drain` runs one straight through. */
+const drain = g => { let s; do s = g.next(); while (!s.done); return s.value; };
+const descend = (...a) => drain(descending(...a)), descendFine = (...a) => drain(descendingFine(...a)), designNotes = (...a) => drain(designingNotes(...a));
 /** Descend on the live mesh, then correct: aim off by (coarse - fine) until the fine mesh hits the target. */
-function descendFine(target, opt = {}) {
+function* descendingFine(target, opt = {}) {
   const W = opt.weights ?? WEIGHTS, tol = opt.tol ?? .5, mat = opt.mat ?? BRONZE; let aim = opt.offset ? target.map((t, i) => t === null ? null : t + opt.offset[i]) : target, r = null, best = null, q0 = opt.q0 ?? null, mu0 = opt.mu0 ?? 25;
   for (let round = 0; round < 5; round++) {
-    r = descend(aim, { ...opt, q0, mu0 }); if (!r) break;
+    r = yield* descending(aim, { ...opt, q0, mu0 }); if (!r) break; yield;
     const f = partialsFine(r.pts, 1, mat, target.length), cents = centsOff(f, target), worst = worstOf(cents, W);
     if (!best || worst < best.worst) best = { ...r, f, cents, worst, rounds: round + 1, offset: aim.map((a, i) => a === null ? 0 : a - target[i]) };
     if (worst <= 2 * tol) break;
@@ -1242,17 +1257,17 @@ function design(target, { starts = 6, seed = 1, seeds = [], ...opt } = {}) {
 }
 /** Find a bell for notes given as MIDI numbers. Tries the most bell-like placements first, then others, then random starts.
  *  Returns the design plus { asked, tries, off }: `off` is the worst error among the notes asked for, in cents. */
-function designNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
+function* designingNotes(places, { ok = 2, wide = 10, retry = 5, extra = 3, upper = true, onTry = null, ...opt } = {}) {
   let best = null, tries = 0;
-  const attempt = (pl, target, q0) => {
-    tries++; const r = descendFine(target, { ...opt, q0 }); if (!r) return false;
+  const attempt = function* (pl, target, q0) {
+    tries++; const r = yield* descendingFine(target, { ...opt, q0 }); if (!r) return false;
     const cents = centsOff(r.f.slice(0, 5), pl.asked, refOf(pl.asked)), off = Math.max(...cents.map(Math.abs)); onTry?.(tries, pl, off);
     if (!best || off < best.off) best = { ...r, cents, off, asked: pl.asked, aimed: target }; return best.off <= ok;
   };
-  const both = (pl, q0) => { const same = pl.fill.every((x, i) => x === pl.asked[i]); return attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0) || (!same && attempt(pl, pl.asked, q0)) || (upper && attempt(pl, pl.fill, q0)); };
-  for (const pl of places.slice(0, wide)) if (both(pl, null)) return { ...best, tries };
+  const both = function* (pl, q0) { const same = pl.fill.every((x, i) => x === pl.asked[i]); return (yield* attempt(pl, upper ? withUpper(pl.fill) : pl.fill, q0)) || (!same && (yield* attempt(pl, pl.asked, q0))) || (upper && (yield* attempt(pl, pl.fill, q0))); };
+  for (const pl of places.slice(0, wide)) if (yield* both(pl, null)) return { ...best, tries };
   let s = 104729; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 * 2 - 1;
-  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
+  for (let e = 0; e < extra; e++) for (const pl of places.slice(0, retry)) if (yield* attempt(pl, pl.asked, Array.from({ length: 33 }, rnd))) return { ...best, tries };
   return best && { ...best, tries };
 }
 
@@ -1424,9 +1439,11 @@ const { surface, radiate, AIR } = m6;
 /** Every mode up to fMax, harmonics nMin..nMax (0 breathing and twisting, 1 swinging, 2 and up the ringing ones), for a bell hanging free.
  *  Shapes are scaled to unit modal mass over the whole solid. The solver leaves out the factor from going round the axis (π, or 2π for n = 0), so it is put in here. */
 function bellModes(pts, D, mat = BRONZE, opt = {}) { const { ns = 40, nt = 2 } = opt; return modesOf(mesh(pts, D, ns, nt), mat, { ...opt, ns, nt, size: D }); }
-function modesOf(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
+const modesOf = (...a) => { const g = findingModes(...a); let s; do s = g.next(); while (!s.done); return s.value; };
+/** The same as a generator, pausing after each harmonic. */
+function* findingModes(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
   const s = new BellSolver(ns, nt); s.assemble(g.R, g.Z, mat); const out = [];
-  for (let n = nMin; n <= nMax; n++) { let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
+  for (let n = nMin; n <= nMax; n++) { yield; let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
   return { grid: g, modes: out.sort((a, b) => a.f - b.f) };
 }
 /** The bell's skin as a closed chain of nodes: up the outside, down the inside, across the lip. `skip` thins it (must divide 2 ns). */
@@ -1505,8 +1522,8 @@ const { mesh, sample } = m2;
 // x right, y towards you, z up. We look slightly up into the mouth: screen height = z cos(TILT) + y sin(TILT).
 
 const TILT = 13 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT), ROWS = 41, COLS = 91, A0 = Math.PI / 2, A1 = 2 * Math.PI;
-const VS = `attribute vec3 p,n;attribute vec2 m;uniform vec4 v;uniform vec2 o;varying vec3 N,P;varying vec2 M;void main(){N=n;P=p;M=m;gl_Position=vec4((p.x*v.x+o.x),((p.z*${CT.toFixed(5)}+p.y*${ST.toFixed(5)})*v.y+o.y),(-p.y*${CT.toFixed(5)}+p.z*${ST.toFixed(5)})*.5,1.);}`;
-const FS = `precision highp float;varying vec3 N,P;varying vec2 M;uniform float glow;
+const VS = `attribute vec3 p,n;attribute vec2 m;attribute vec3 k;uniform vec4 v;uniform vec2 o;varying vec3 N,P,K;varying vec2 M;void main(){N=n;P=p;M=m;K=k;gl_Position=vec4((p.x*v.x+o.x),((p.z*${CT.toFixed(5)}+p.y*${ST.toFixed(5)})*v.y+o.y),(-p.y*${CT.toFixed(5)}+p.z*${ST.toFixed(5)})*.5,1.);}`;
+const FS = `precision highp float;varying vec3 N,P,K;varying vec2 M;uniform float glow,alone;
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){vec3 n=normalize(N);
@@ -1518,17 +1535,19 @@ void main(){vec3 n=normalize(N);
  vec3 bronze=mix(vec3(.20,.135,.08),vec3(.30,.20,.115),blot),verd=mix(vec3(.17,.34,.30),vec3(.30,.50,.44),blot);
  float w=smoothstep(.34,.74,.55*streak+.45*blot+.22*n.z-.02*ring);
  vec3 c=M.x<.5?mix(bronze,verd,w*.85):mix(vec3(.23,.165,.11),vec3(.20,.27,.235),blot);
- c*=M.x<.5?(.30+.36*sky+.95*d):(.42+.40*sky+.75*d);c+=sp*vec3(.95,.82,.6)*(M.x<.5?.30*(1.-.6*w):.12);c+=glow*vec3(.10,.06,.02);gl_FragColor=vec4(pow(c,vec3(.82)),1.);}`;
+ c*=M.x<.5?(.30+.36*sky+.95*d):(.42+.40*sky+.75*d);c+=sp*vec3(.95,.82,.6)*(M.x<.5?.30*(1.-.6*w):.12);c+=glow*(1.-.8*alone)*vec3(.10,.06,.02);
+ if(alone>0.){float still=1.-smoothstep(.55,1.,min(abs(K.x),abs(K.y))/.011);c=mix(c,mix(c*.62,c*1.1+vec3(.05,.04,.02),K.z),alone);c=mix(c,vec3(.93,.96,.93),still*alone*.9);}
+ gl_FragColor=vec4(pow(c,vec3(.82)),1.);}`;
 class BellView {
   constructor(canvas) {
     this.canvas = canvas; const gl = this.gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); if (!gl) throw new Error('This browser has no WebGL, which the drawing needs.');
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, pr = this.pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
-    this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), m: gl.getAttribLocation(pr, 'm'), v: gl.getUniformLocation(pr, 'v'), o: gl.getUniformLocation(pr, 'o'), glow: gl.getUniformLocation(pr, 'glow') };
-    const G = ROWS * COLS, V = this.count = 2 * G + 2 * ROWS + 2 * COLS; this.pos = new Float32Array(3 * V); this.nor = new Float32Array(3 * V); const mat = new Float32Array(2 * V), ix = [];
+    this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), m: gl.getAttribLocation(pr, 'm'), v: gl.getUniformLocation(pr, 'v'), o: gl.getUniformLocation(pr, 'o'), glow: gl.getUniformLocation(pr, 'glow'), alone: gl.getUniformLocation(pr, 'alone'), k: gl.getAttribLocation(pr, 'k') };
+    const G = ROWS * COLS, V = this.count = 2 * G + 2 * ROWS + 2 * COLS; this.pos = new Float32Array(3 * V); this.nor = new Float32Array(3 * V); this.kin = new Float32Array(3 * V).fill(9); this.kinOf = null; const mat = new Float32Array(2 * V), ix = [];
     for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { mat[2 * (s * G + i * COLS + j)] = s; if (i + 1 < ROWS && j + 1 < COLS) { const a = s * G + i * COLS + j; ix.push(a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS); } }
     for (let i = 0; i < 2 * ROWS; i++) mat[2 * (2 * G + i)] = 2; for (let i = 0; i + 1 < ROWS; i++) { const a = 2 * G + 2 * i; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const l = 2 * G + 2 * ROWS; for (let j = 0; j < 2 * COLS; j++) mat[2 * (l + j)] = 1; for (let j = 0; j + 1 < COLS; j++) { const a = l + 2 * j; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    this.nIx = ix.length; const buf = (t, d, u) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; }; this.bp = buf(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW); this.bn = buf(gl.ARRAY_BUFFER, this.nor, gl.DYNAMIC_DRAW); this.bm = buf(gl.ARRAY_BUFFER, mat, gl.STATIC_DRAW); this.bi = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+    this.nIx = ix.length; const buf = (t, d, u) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; }; this.bp = buf(gl.ARRAY_BUFFER, this.pos, gl.DYNAMIC_DRAW); this.bn = buf(gl.ARRAY_BUFFER, this.nor, gl.DYNAMIC_DRAW); this.bk = buf(gl.ARRAY_BUFFER, this.kin, gl.DYNAMIC_DRAW); this.bm = buf(gl.ARRAY_BUFFER, mat, gl.STATIC_DRAW); this.bi = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST); this.wob = []; this.strikeAt = Math.PI * .75; this.resize();
   }
   resize() { const r = this.canvas.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.canvas.width = Math.round(r.width * d); this.canvas.height = Math.round(r.height * d); this.gl.viewport(0, 0, this.canvas.width, this.canvas.height); }
@@ -1541,15 +1560,25 @@ class BellView {
   nearWall(x, y) { let best = { dist: Infinity }; for (let i = 0; i <= 160; i++) { const t = i / 160, [r, z, h] = sample(this.pts, t), [a, b] = this.toScreen(r, z), d = Math.max(0, Math.hypot(a - x, b - y) - h * this.fit.S / 2); if (d < best.dist || (d === best.dist && Math.hypot(a - x, b - y) < best.mid)) best = { t, dist: d, mid: Math.hypot(a - x, b - y) }; } const q = Math.min(1, best.t + .01), p = Math.max(0, best.t - .01), a = sample(this.pts, p), b = sample(this.pts, q), m = sample(this.pts, best.t), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], [r, z] = this.toSection(x, y); return { ...best, n, side: (r - m[0]) * n[0] + (z - m[1]) * n[1] >= -m[2] / 2 ? 1 : -1 }; }
   /** Screen point on the outside of the bell -> { t, a (angle round the bell) } or null. */
   pickOutside(x, y) { let best = null, bd = 18 ** 2; for (let i = 0; i < ROWS; i++) for (let j = 0; j <= 24; j++) { const a = A0 + (Math.PI * 1.02 - A0) * j / 24, r = this.g.R[3 * i], [u, v] = this.toScreen(r * Math.cos(a), this.g.Z[3 * i], r * Math.sin(a)), d = (u - x) ** 2 + (v - y) ** 2; if (d < bd) { bd = d; best = { t: i / (ROWS - 1), a, x: u, y: v }; } } return best; }
-  /** wob: [{ n, x (mode shape), q }], q already scaled for drawing. */
-  draw(wob, glow = 0) {
+  /** Where one tone leaves the wall still. For each point: distance (in mouth widths) to the nearest still line up the bell and round it, and how much it moves, 0 to 1. */
+  still(m) {
+    const { g, kin } = this, G = ROWS * COLS, S = [0, 2].map(s => Array.from({ length: ROWS }, (_, i) => { const a = 3 * i + s, p = 3 * Math.max(0, i - 1) + s, q = 3 * Math.min(ROWS - 1, i + 1) + s, dr = g.R[q] - g.R[p], dz = g.Z[q] - g.Z[p], l = Math.hypot(dr, dz) || 1; return (m.x[3 * a] * dz - m.x[3 * a + 2] * dr) / l; }));
+    S.forEach((u, s) => {
+      const id = i => 3 * i + 2 * s, len = [0]; for (let i = 1; i < ROWS; i++) len.push(len[i - 1] + Math.hypot(g.R[id(i)] - g.R[id(i - 1)], g.Z[id(i)] - g.Z[id(i - 1)])); const top = Math.max(...u.map(Math.abs)) || 1, rings = []; for (let i = 1; i < ROWS - 3; i++) if (u[i] * u[i - 1] < 0 && Math.max(Math.abs(u[i]), Math.abs(u[i - 1])) > .004 * top) rings.push(len[i - 1] + (len[i] - len[i - 1]) * u[i - 1] / (u[i - 1] - u[i]));
+      for (let i = 0; i < ROWS; i++) { let d = 9; for (const r of rings) d = Math.min(d, Math.abs(len[i] - r)); if (rings.filter(r => r < len[i]).length % 2) d = -d;   // the sign turns only at a still line, so nothing false is drawn between two of them
+        for (let j = 0; j < COLS; j++) { const a = A0 + (A1 - A0) * j / (COLS - 1), e = Math.cos(m.n * (a - this.strikeAt)) / m.n, k = 3 * (s * G + i * COLS + j), quiet = Math.abs(u[i]) < .02 * top && len[i] > .6 * len[ROWS - 1]; kin[k] = d; kin[k + 1] = quiet ? 9 : e * Math.max(.02, g.R[id(i)]); kin[k + 2] = Math.min(1, Math.abs(u[i]) / top * Math.abs(Math.cos(m.n * (a - this.strikeAt)))); } }
+    }); this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.bk); this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, kin);
+  }
+  /** wob: [{ n, x (mode shape), q }], q already scaled for drawing. alone: the one tone being heard by itself, if any. */
+  draw(wob, glow = 0, alone = null) {
+    if (alone) this.still(alone);
     const { gl, pos, nor, g } = this, G = ROWS * COLS, TH = this.th ??= Array.from({ length: COLS }, (_, j) => A0 + (A1 - A0) * j / (COLS - 1)), C = TH.map(Math.cos), S = TH.map(Math.sin), tr = wob.map(w => [TH.map(a => Math.cos(w.n * (a - this.strikeAt))), TH.map(a => Math.sin(w.n * (a - this.strikeAt)))]);
     const put = (at, node, j) => { let r = g.R[node], z = g.Z[node], v = 0; for (let k = 0; k < wob.length; k++) { const w = wob[k], c = tr[k][0][j] * w.q, s = tr[k][1][j] * w.q; r += w.x[3 * node] * c; v += w.x[3 * node + 1] * s; z += w.x[3 * node + 2] * c; } pos[at] = r * C[j] - v * S[j]; pos[at + 1] = r * S[j] + v * C[j]; pos[at + 2] = z; };
     for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) put(3 * (s * G + i * COLS + j), 3 * i + 2 * s, j);
     for (let s = 0; s < 2; s++) for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) { const o = s * G, I = i === ROWS - 1 ? i - 1 : i, a = 3 * (o + Math.max(0, I - 1) * COLS + j), b = 3 * (o + Math.min(ROWS - 2, I + 1) * COLS + j), c = 3 * (o + I * COLS + Math.max(0, j - 1)), d = 3 * (o + I * COLS + Math.min(COLS - 1, j + 1)), ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[c], vy = pos[d + 1] - pos[c + 1], vz = pos[d + 2] - pos[c + 2], q = 3 * (o + i * COLS + j); if (i === ROWS - 1) { nor[q] = 0; nor[q + 1] = 0; nor[q + 2] = 1; } else { nor[q] = vy * uz - vz * uy; nor[q + 1] = vz * ux - vx * uz; nor[q + 2] = vx * uy - vy * ux; } }
     for (let i = 0; i < ROWS; i++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * i + s), b = 3 * (s * G + i * COLS + COLS - 1); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 1] = 1; }
     for (let j = 0; j < COLS; j++) for (let s = 0; s < 2; s++) { const a = 3 * (2 * G + 2 * ROWS + 2 * j + s), b = 3 * (s * G + j); for (let q = 0; q < 3; q++) pos[a + q] = pos[b + q]; nor[a + 2] = -1; }
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const at = (b, l, n, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }; at(this.bp, this.loc.p, 3, pos); at(this.bn, this.loc.n, 3, nor); at(this.bm, this.loc.m, 2);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const at = (b, l, n, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }; at(this.bp, this.loc.p, 3, pos); at(this.bn, this.loc.n, 3, nor); at(this.bm, this.loc.m, 2); at(this.bk, this.loc.k, 3); gl.uniform1f(this.loc.alone, alone ? 1 : 0);
     const { S: K, cy } = this.fit; gl.uniform4f(this.loc.v, 2 * K / this.w, 2 * K / this.h, 0, 0); gl.uniform2f(this.loc.o, 0, -2 * K * cy / this.h); gl.uniform1f(this.loc.glow, glow); gl.drawElements(gl.TRIANGLES, this.nIx, gl.UNSIGNED_SHORT, 0);
   }
 }
@@ -1571,7 +1600,7 @@ function startWorker(main, onmessage, onerror) {
   let real = null, dead = false, wait = []; const me = { postMessage: d => { if (real) real(d); else wait.push(d); }, terminate: () => { dead = true; me.stop?.(); } };
   find(main).then(url => {
     if (dead) return; if (url) { const w = new Worker(url); w.onmessage = e => { if (!dead) onmessage(e.data, me); }; w.onerror = e => onerror(e.message); me.stop = () => w.terminate(); real = d => w.postMessage(d); }
-    else { const scope = { postMessage: d => { setTimeout(() => { if (!dead) onmessage(d, me); }); } }; main(scope); real = d => { setTimeout(() => { if (dead) return; try { scope.onmessage({ data: d }); } catch (e) { onerror(e.message); } }, 4); }; }
+    else { const scope = { shared: true, postMessage: d => { setTimeout(() => { if (!dead) onmessage(d, me); }); } }; main(scope); real = d => { setTimeout(() => { if (dead) return; try { scope.onmessage({ data: d }); } catch (e) { onerror(e.message); } }, 4); }; }
     wait.forEach(d => real(d)); wait = [];
   }); return me;
 }
@@ -1580,7 +1609,7 @@ const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 async function startSynth(ctx, main) {
   const text = `(${main})(AudioWorkletProcessor, registerProcessor, sampleRate)`;
   if (ctx.audioWorklet) for (const i of [1, 0]) try { await within(ctx.audioWorklet.addModule(forms[i](text)), 1500); const n = new AudioWorkletNode(ctx, 'bell', { numberOfInputs: 0, outputChannelCount: [2] }); how.sound = ['blob', 'data'][i]; return n; } catch { /* next */ }
-  let Kind; main(class { constructor() { this.port = { postMessage() {} }; } }, (_, c) => { Kind = c; }, ctx.sampleRate); const bell = new Kind(), n = ctx.createScriptProcessor(1024, 1, 2); n.onaudioprocess = e => bell.process([], [[e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)]]);
+  let Kind; main(class { constructor() { this.port = { postMessage() {} }; } }, (_, c) => { Kind = c; }, ctx.sampleRate); const bell = new Kind(), n = ctx.createScriptProcessor(4096, 1, 2); n.onaudioprocess = e => { const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1); for (let o = 0; o < L.length; o += 128) bell.process([], [[L.subarray(o, o + 128), R.subarray(o, o + 128)]]); };   // short blocks, as on the audio thread
   how.sound = 'page'; const box = { postMessage: d => bell.port.onmessage({ data: d }) }; try { Object.defineProperty(n, 'port', { value: box }); } catch { n.port = box; } return n;
 }
 
@@ -1745,8 +1774,16 @@ function dxfBoards(pts, D = 1, { grow = 1 + SHRINK } = {}) {
   const poly = (P, layer, dx) => { out.push('0', 'POLYLINE', '8', layer, '66', '1', '70', '1', '10', '0', '20', '0', '30', '0'); for (const [r, z] of P) out.push('0', 'VERTEX', '8', layer, '10', (r + dx).toFixed(4), '20', z.toFixed(4), '30', '0'); out.push('0', 'SEQEND', '8', layer); }, axis = (dx) => out.push('0', 'LINE', '8', 'SPINDLE', '10', dx.toFixed(4), '20', '0', '30', '0', '11', dx.toFixed(4), '21', B.high.toFixed(4), '31', '0');
   poly(w.wall, 'WALL', 0); poly(B.core, 'CORE_BOARD', step); poly(B.case, 'CASE_BOARD', 2 * step); [0, 1, 2].forEach(i => axis(i * step)); out.push('0', 'ENDSEC', '0', 'EOF'); return out.join('\r\n') + '\r\n';
 }
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+/** One file in an uncompressed zip, for places that only let some kinds of file through. */
+function zipOne(name, data) {
+  const body = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength), nm = new TextEncoder().encode(name), n = nm.length, out = new Uint8Array(30 + n + body.length + 46 + n + 22), v = new DataView(out.buffer); let c = ~0; for (const b of body) c = CRC[(c ^ b) & 255] ^ (c >>> 8); c = ~c >>> 0;
+  const common = at => { v.setUint16(at, 20, true); v.setUint16(at + 2, 0x800, true); v.setUint16(at + 8, 0x21, true); v.setUint32(at + 10, c, true); v.setUint32(at + 14, body.length, true); v.setUint32(at + 18, body.length, true); v.setUint16(at + 22, n, true); };
+  v.setUint32(0, 0x04034b50, true); common(4); out.set(nm, 30); out.set(body, 30 + n); const d = 30 + n + body.length; v.setUint32(d, 0x02014b50, true); v.setUint16(d + 4, 20, true); common(d + 6); out.set(nm, d + 46);
+  const e = d + 46 + n; v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, 46 + n, true); v.setUint32(e + 16, d, true); return out;
+}
 
-return { solid, stl, svgBoards, dxfBoards };
+return { solid, stl, svgBoards, dxfBoards, zipOne };
 })();
 const m14 = (() => {
 const { castable, PARTIALS } = m3;
@@ -1759,7 +1796,7 @@ const { BellView } = m9;
 const { startWorker, startSynth, how } = m10;
 const { unpackAtlas } = m11;
 const { AtlasMap, TOWNS, townName } = m12;
-const { solid, stl, svgBoards, dxfBoards } = m13;
+const { solid, stl, svgBoards, dxfBoards, zipOne } = m13;
 
 
 
@@ -1798,7 +1835,7 @@ async function ring({ t = null, a = Math.PI * .75, speed = 1, tapped = false } =
   const h = strike(sol.modes.map(m => ({ f: m.f / D })), phi, { ...clapperFor(D), clapper: { ...IRON, E: IRON.E * S.soft }, speed, bellRadius: Math.max(spot.r * D, clapperFor(D).radius * 1.5), mat: BRONZE, rigid: rigidCompliance(sol.grid, BRONZE.rho, spot) / D ** 3, dt: 1 / fs / 8, tMax: .04 });
   const force = new Float32Array(Math.ceil(h.force.length / 8)); h.force.forEach((f, i) => { force[i >> 3] += f / 8; }); const now = performance.now(); let top = 0; const list = [];
   sol.modes.forEach((m, i) => { const id = key(m.n, m.k), p = scaled(m), q = Math.hypot(h.a[i], h.b[i]); const both = q + amp(id, now); m.last = q; if (sol.playing.has(id)) list.push([id, phi[i]]); ringing.set(id, { q: both, q0: both, t: now, rate: p.rate }); top += q * m.big * k; });
-  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .05 / (top || 1) * k; view.strikeAt = a; wake(); sung(); if (tapped) where(at); await started; if (!node) return;
+  force01 = S.solo === null ? .4 + .6 * speed : .45; scaleQ = .008 / (top || 1) * k; view.strikeAt = a; wake(); sung(); if (tapped) where(at); await started; if (!node) return;
   node.port.postMessage({ level: levelNow(), force, phi: list });
 }
 
@@ -1836,7 +1873,7 @@ function cards() { if (!S.sol) return; cardEls.forEach((c, i) => { const m = S.s
 const levels = () => { const all = S.sol.play.map(m => { const p = scaled(m), r = ringing.get(key(m.n, m.k)); return [key(m.n, m.k), r ? r.q0 * Math.hypot(p.gr, p.gi) : 0]; }), top = Math.max(...all.map(x => x[1])) || 1, by = new Map(all); return PARTIALS.map(p => 20 * Math.log10((by.get(key(p.n, p.k)) || 1e-9) / top)); };
 function where(t) { if (S.solo !== null || !S.sol) return; if (t < .25) { say('Struck near the lip, where most tones answer well.'); return; } const L = levels(), weak = PARTIALS.filter((_, i) => L[i] < -26).map(p => p.name); say(weak.length === 5 ? 'Up here the bell hardly moves. Try nearer the lip.' : weak.length ? `Struck this high, the ${weak.join(' and the ')} ${weak.length > 1 ? 'are' : 'is'} faint. The lip brings out more.` : 'Where you strike changes which tones you hear.'); }
 function solo(id) {
-  S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: the rim bends into ${2 * p.n} moving parts. Tap it again for the whole bell.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
+  S.solo = S.solo === id ? null : id; cardEls.forEach(c => c.b.setAttribute('aria-pressed', String(S.solo === c.id))); if (!S.sol) return; const p = PARTIALS.find(p => key(p.n, p.k) === S.solo); say(p ? `Only the ${p.name}: bright parts swing in and out, pale lines stand still.` : 'The whole bell.'); tune(); if (!p) { ring(); return; }
   const m = S.sol.modes.find(o => o.n === p.n && o.k === p.k); let best = 0, t = S.sol.bow; for (let i = 0; i <= 45; i++) { const v = Math.abs(strikeShape(S.sol.grid, [m], i / 50).phi[0]); if (v > best) { best = v; t = i / 50; } } ring({ t });
 }
 function sung() { if (!S.sol) return; const P = S.sol.play.filter(m => m.last).map(m => { const p = scaled(m); return { n: m.n, k: m.k, f: p.f, rate: p.rate, amp: m.last * Math.hypot(p.gr, p.gi) }; }), f = P.length && strikeNote(P); $('sung').textContent = f ? `Heard as one note, it is near ${spell(f).join(' ')} (an estimate).` : 'Tap a tone to hear it alone.'; }
@@ -1847,11 +1884,11 @@ const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4,
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
 function frame() {
   awake = false; const now = performance.now(), sol = S.sol, wob = []; let level = 0;
-  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(30, (.05 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
-    for (const { m, q } of list.slice(0, 7)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * Math.min(9, 1.7 * m.f / pr) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
+  if (sol) { const pr = (sol.modes.find(o => o.n === 2 && o.k === 1)?.f ?? 400), alone = S.solo; let list = sol.modes.map(m => ({ m, q: amp(key(m.n, m.k), now) })).filter(o => o.q > 0 && (alone === null || key(o.m.n, o.m.k) === alone)); list.sort((a, b) => b.q * b.m.big - a.q * a.m.big); let boost = 1; if (alone !== null && list[0]) boost = Math.min(60, (.016 / (scaleQ * list[0].m.last * list[0].m.big || 1)));
+    for (const { m, q } of list.slice(0, 5)) { const A = q * scaleQ * boost; level = Math.max(level, A * m.big); if (!still.matches && A * m.big > 2e-4) wob.push({ n: m.n, x: m.x, q: A * Math.sin(2 * Math.PI * (alone !== null ? 1.1 : Math.min(9, 1.7 * m.f / pr)) * (now - (ringing.get(key(m.n, m.k))?.t0 ?? 0)) / 1000) }); }
     let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
     for (const c of cardEls) { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (alone === null || alone === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; c.bar.style.transform = `scaleX(${w.toFixed(3)})`; if (w > 0) wake(); } }
-  view.draw(wob, Math.min(1, level * 14)); marks(now); if (wob.length || tap) wake();
+  view.draw(wob, Math.min(1, level * 60), S.solo === null || !sol ? null : sol.modes.find(m => key(m.n, m.k) === S.solo)); marks(now); if (wob.length || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
 const GRIPS = [.07, .36, .68], normal = (p, t) => { const a = sample(p, Math.max(0, t - .01)), b = sample(p, Math.min(1, t + .01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; let keyed = null;
@@ -1971,7 +2008,17 @@ new ResizeObserver(() => { view.resize(); view.snap = true; view.setShape(S.pts)
 const kilos = kg => kg >= 1000 ? `${kg < 1e4 ? (kg / 1000).toFixed(1) : Math.round(kg / 1000).toLocaleString('en')} t` : kg >= 10 ? `${kg.toFixed(0)} kg` : `${kg.toPrecision(2)} kg`, five = () => PARTIALS.map(p => spell(S.sol.modes.find(o => o.n === p.n && o.k === p.k).f / S.D));
 function spec() { if (!S.sol || !$('foundry').open) return; const s = sizeOf(S.pts, S.D), cm = v => (100 * v).toFixed(v < .1 ? 1 : 0); $('spec').textContent = `${cm(s.mouth)} cm across, ${cm(s.height)} cm tall, wall ${(1000 * s.thin).toFixed(0)} to ${(1000 * s.thick).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} of bronze.`; }
 const took = t => { $('took').textContent = t; }; $('foundry').ontoggle = spec;
-function save(data, type, ext) { const s = sizeOf(S.pts, S.D), name = `strickle-${five().slice(1, 4).map(n => n[0].replace('♯', 's').replace('♭', 'b')).join('-')}-${(100 * s.mouth).toFixed(0)}cm.${ext}`, a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); took(`Saving ${name}. If nothing arrives, open Strickle in a browser window of its own.`); }
+let keeper = null; window.claude?.use?.('downloads').then(d => { keeper = d; }, () => {});   // a page published on claude.ai saves through its host, which takes only some kinds of file
+async function save(data, type, ext) {
+  const s = sizeOf(S.pts, S.D), base = `strickle-${five().slice(1, 4).map(n => n[0].replace('♯', 's').replace('♭', 'b')).join('-')}-${(100 * s.mouth).toFixed(0)}cm`, name = `${base}.${ext}`;
+  if (keeper) {
+    const boxed = ext === 'dxf' || ext === 'wav', filename = boxed ? `${base}-${ext}.zip` : name;
+    try { await keeper.save({ filename, data: boxed ? zipOne(name, data) : data }); took(`Saved ${filename}.`); }
+    catch (e) { took(e.code === 'declined' ? 'Not saved.' : e.code === 'rate_limited' ? 'One save at a time. Try again in a moment.' : `This file could not be saved here (${e.code || e.message}).`); } return;
+  }
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type })); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); took(`Saving ${name}. If nothing arrives, open Strickle in a browser window of its own.`);
+}
+$('where').closest('details').ontoggle = () => { $('where').textContent = `On this device the solver runs ${how.worker === 'page' ? 'inside the page, so finding a bell is slower' : 'in the background'}${how.sound === '...' ? '' : how.sound === 'page' ? ', and the sound is made inside the page, so it can stutter' : ', and the sound has a thread of its own'}.`; };
 const card = () => { const s = sizeOf(S.pts, S.D); return [`Strickle. Rings ${PARTIALS.map((p, i) => `${p.name} ${five()[i].join(' ')}`).join(', ')} (calculated).`, `Mouth ${(1000 * s.mouth).toFixed(0)} mm, height ${(1000 * s.height).toFixed(0)} mm, ${kilos(massOf(mesh(S.pts, S.D), 8700))} in bell bronze. No top fitting drawn.`, 'Boards are 1.5% oversize for shrinkage. Print at 100%; the finished wall is at true size.']; };
 $('getStl').onclick = () => { if (S.sol) save(stl(solid(S.pts, S.D)), 'model/stl', 'stl'); };
 $('getSvg').onclick = () => { if (S.sol) save(svgBoards(S.pts, S.D, { lines: card() }), 'image/svg+xml', 'svg'); };

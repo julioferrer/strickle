@@ -48,3 +48,11 @@ export function dxfBoards(pts, D = 1, { grow = 1 + SHRINK } = {}) {
   const poly = (P, layer, dx) => { out.push('0', 'POLYLINE', '8', layer, '66', '1', '70', '1', '10', '0', '20', '0', '30', '0'); for (const [r, z] of P) out.push('0', 'VERTEX', '8', layer, '10', (r + dx).toFixed(4), '20', z.toFixed(4), '30', '0'); out.push('0', 'SEQEND', '8', layer); }, axis = (dx) => out.push('0', 'LINE', '8', 'SPINDLE', '10', dx.toFixed(4), '20', '0', '30', '0', '11', dx.toFixed(4), '21', B.high.toFixed(4), '31', '0');
   poly(w.wall, 'WALL', 0); poly(B.core, 'CORE_BOARD', step); poly(B.case, 'CASE_BOARD', 2 * step); [0, 1, 2].forEach(i => axis(i * step)); out.push('0', 'ENDSEC', '0', 'EOF'); return out.join('\r\n') + '\r\n';
 }
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+/** One file in an uncompressed zip, for places that only let some kinds of file through. */
+export function zipOne(name, data) {
+  const body = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength), nm = new TextEncoder().encode(name), n = nm.length, out = new Uint8Array(30 + n + body.length + 46 + n + 22), v = new DataView(out.buffer); let c = ~0; for (const b of body) c = CRC[(c ^ b) & 255] ^ (c >>> 8); c = ~c >>> 0;
+  const common = at => { v.setUint16(at, 20, true); v.setUint16(at + 2, 0x800, true); v.setUint16(at + 8, 0x21, true); v.setUint32(at + 10, c, true); v.setUint32(at + 14, body.length, true); v.setUint32(at + 18, body.length, true); v.setUint16(at + 22, n, true); };
+  v.setUint32(0, 0x04034b50, true); common(4); out.set(nm, 30); out.set(body, 30 + n); const d = 30 + n + body.length; v.setUint32(d, 0x02014b50, true); v.setUint16(d + 4, 20, true); common(d + 6); out.set(nm, d + 46);
+  const e = d + 46 + n; v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, 46 + n, true); v.setUint32(e + 16, d, true); return out;
+}

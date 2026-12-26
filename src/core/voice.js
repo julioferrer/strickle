@@ -6,9 +6,11 @@ import { surface, radiate, AIR } from './radiation.js';
 /** Every mode up to fMax, harmonics nMin..nMax (0 breathing and twisting, 1 swinging, 2 and up the ringing ones), for a bell hanging free.
  *  Shapes are scaled to unit modal mass over the whole solid. The solver leaves out the factor from going round the axis (π, or 2π for n = 0), so it is put in here. */
 export function bellModes(pts, D, mat = BRONZE, opt = {}) { const { ns = 40, nt = 2 } = opt; return modesOf(mesh(pts, D, ns, nt), mat, { ...opt, ns, nt, size: D }); }
-export function modesOf(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
+export const modesOf = (...a) => { const g = findingModes(...a); let s; do s = g.next(); while (!s.done); return s.value; };
+/** The same as a generator, pausing after each harmonic. */
+export function* findingModes(g, mat, { ns, nt, nMin = 2, nMax = 20, fMax = 8000, size = 1 }) {
   const s = new BellSolver(ns, nt); s.assemble(g.R, g.Z, mat); const out = [];
-  for (let n = nMin; n <= nMax; n++) { let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
+  for (let n = nMin; n <= nMax; n++) { yield; let c = 4, m; for (;;) { m = s.modes(n, c, { shiftHz: 60 / size, steps: 2 * c + 24 }); if (m.at(-1).f > fMax || c >= 28) break; c += 6; } let any = 0; const c0 = 1 / Math.sqrt(n ? Math.PI : 2 * Math.PI); m.forEach((o, k) => { if (o.f <= fMax) { out.push({ n, k, f: o.f, x: o.x.map(v => v * c0) }); any++; } }); if (!any && n > 1) break; }
   return { grid: g, modes: out.sort((a, b) => a.f - b.f) };
 }
 /** The bell's skin as a closed chain of nodes: up the outside, down the inside, across the lip. `skip` thins it (must divide 2 ns). */
