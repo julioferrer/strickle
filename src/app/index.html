@@ -16,7 +16,7 @@
 <header>
   <a class="logo" href="/*STORY*/" aria-label="Strickle, to the story"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="post" d="M24 2V46"/><path class="cast" d="M24 7.500C28 7.600 32.400 9.300 33.600 13.600C34 20 34.600 26 37 31.200C38.200 33.800 40.400 36 41.600 37.600H24Z"/><path class="cut" d="M24 7.500C20 7.600 15.600 9.300 14.400 13.600C14 20 13.400 26 11 31.200C9.800 33.800 7.600 36 6.400 37.600H24"/></svg><span>Strickle</span></a>
   <div class="tabs" role="tablist" aria-label="Rooms">
-    <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabPeal" aria-selected="false" aria-controls="carillon">Carillon</button><button type="button" role="tab" class="extra" id="tabTurn" aria-selected="false" aria-controls="lathe">Lathe</button><button type="button" role="tab" class="extra" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
+    <button type="button" role="tab" id="tabMake" aria-selected="true" aria-controls="make">Workshop</button><button type="button" role="tab" id="tabPeal" aria-selected="false" aria-controls="carillon">Carillon</button><button type="button" role="tab" class="extra" id="tabMap" aria-selected="false" aria-controls="atlas">Atlas</button>
   </div>
   <a class="back" href="/*STORY*/">The story</a>
 </header>
@@ -90,23 +90,6 @@
         <p class="acts"><button type="button" id="hushed" aria-pressed="false">Hush the last chord as the next one rings</button></p>
         <p class="acts"><button type="button" id="midi">Connect a MIDI keyboard</button></p><p id="midiSay" role="status"></p>
         <p>Every bell is struck to sound about equally loud, and the smaller ones are exact small copies. Founders make their small bells heavier than that.</p></details></div>
-    </div>
-    <div id="lathe" role="tabpanel" aria-labelledby="tabTurn" hidden>
-      <h1>Tune it by hand.</h1>
-      <div id="before"><p>A bell seldom comes out of the mould in tune. Founders cast it a little too thick, so it rings sharp, then turn metal off the inside until each tone comes down to its note. Metal only comes off. Cut too much and a tone goes flat, and there is seldom a way back.</p>
-        <button type="button" id="roughGo" class="big">Cast it rough</button></div>
-      <div id="turning" hidden>
-        <div id="needles"></div>
-        <label class="slide" for="toolAt"><span>Tool, from lip to crown</span><output id="toolOut" for="toolAt"></output><input id="toolAt" type="range" min="2" max="92"></label>
-        <div class="two"><button type="button" id="cutting" class="big">Hold to cut</button><button type="button" id="hint">Where next?</button></div>
-        <p id="shavings"></p>
-        <div class="two"><button type="button" id="gauge" aria-pressed="true">Gauge: on</button><button type="button" id="again">New casting</button><button type="button" id="leave">Give up</button></div>
-        <details><summary>How to tune it</summary>
-          <p>The gauge shows, nine times enlarged, where the wall is thicker than planned. Find those places with the tool and cut them back.</p>
-          <p>Each dot is a tone, and the line is where it should be. The pale bar shows how far a 1 mm cut would move it with the tool where it is now. Every height on the wall pulls the five tones by different amounts. Turn the gauge off and those bars are all you have: look for the place that moves the sharp tones and spares the rest. That is much harder.</p>
-          <p>To do it by ear, tap a tone's name. You hear it together with a tuning fork at the right pitch, and the two beat against each other. As you cut, the beats slow down. When they stop, the tone is true.</p>
-          <p>Real tuning works this way, on a lathe that turns the whole bell. How the thick places are spread here is made up, and the bell is taken to be perfectly round, so it has no warble of its own to confuse the beats. How each cut moves each tone is worked out from the same solid bronze as everything else.</p></details>
-      </div>
     </div>
     <div id="atlas" role="tabpanel" aria-labelledby="tabMap" hidden>
       <h1>3,112 bells on one map.</h1>

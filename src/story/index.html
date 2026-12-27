@@ -70,28 +70,28 @@
     <p class="row"><button id="allFive" data-play="bell" type="button">All five at once</button></p>
     <p class="fact">The movement is slowed down and exaggerated. The real one is far too small and too fast to see.</p>
   </div></section>
+  <section data-beat="bend" class="short"><div class="say">
+    <h2>Bend the wall, change the chord.</h2>
+    <p>Those five notes belong to this shape. <span class="mouse">Grab the bronze and pull, or use the slider,</span><span class="touch">Move the slider,</span> and they move with the wall.</p>
+    <ul class="notes" aria-label="The five notes of this bell"></ul>
+    <label class="slide" for="waist"><span>Waist of the bell</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <p class="row"><button class="big" id="hearBent" type="button">Strike this bell</button><button id="unbend" type="button">Put it back</button></p>
+  </div></section>
   <section data-beat="minor" class="short"><div class="say">
     <h2>Most church bells ring a minor chord.</h2>
-    <p>This one rings A, C and E: A minor, a chord most of us hear as sad. Nobody chose it for the mood, though. It came with the shape.</p>
+    <p>Left the way it was cast, this one rings A, C and E: A minor, a chord most of us hear as sad. Nobody chose it for the mood, though. It came with the shape.</p>
     <p class="row"><button data-play="triad" type="button">Hear just those three</button></p>
     <p>But let’s say you want a different chord. How do you find the right shape for it?</p>
   </div></section>
   <section data-beat="pieces"><div class="say">
     <h2>First, a computer learns to hear shapes.</h2>
-    <p>It cuts the wall into 80 small pieces and works out how each one pushes on the next. That tells it every way the whole wall can shake, and each way is a note.</p>
+    <p>It cuts the wall into 80 small pieces and works out how each one pushes on the next. That tells it every way the whole wall can shake, and each way is a note. That is how the notes kept up while you bent the wall.</p>
     <p class="found" id="agreeSays"><span></span><b>80 pieces of bronze</b></p>
     <details><summary>Show the maths</summary><p>In a steady movement, the push back on every piece is in step with its weight:</p><p class="sum">K u = ω² M u</p><p><i>K</i> is the stiffness of all the pieces, <i>M</i> their mass, <i>u</i> the movement and <i>ω</i> how fast it repeats. A computer can list every <i>u</i> and <i>ω</i> that fits. Because a bell is round, each number of waves can be solved on the flat cut alone, so 80 pieces are enough.</p></details>
   </div></section>
-  <section data-beat="bend" class="short"><div class="say">
-    <h2>Bend the wall, change the chord.</h2>
-    <p><span class="mouse">Grab the bronze and pull, or use the slider.</span><span class="touch">Move the slider to squeeze the bell.</span> The five notes are worked out again as the wall moves.</p>
-    <ul class="notes" aria-label="The five notes of this bell"></ul>
-    <label class="slide" for="waist"><span>Waist of the bell</span><output id="waistSays" for="waist">as cast</output><input id="waist" type="range" min="-1" max="1" step="0.01" value="0"></label>
-    <p class="row"><button class="big" id="hearBent" type="button">Strike this bell</button><button id="unbend" type="button">Put it back</button></p>
-  </div></section>
   <section data-beat="search" class="short"><div class="say">
     <h2>Pick a chord, and let it find the shape.</h2>
-    <p>Bending by hand could take for ever. So the computer does it: it bends the wall a little, listens, and bends again. Each window lights up when its note is right.</p>
+    <p>You could bend the wall by hand until it fits, but that could take for ever. Now that the computer can hear a shape, it can do the bending too: a little, listen, a little more. Each window lights up when its note is right.</p>
     <ul class="notes" aria-label="The five notes, and where they should land"></ul>
     <p class="found" id="searchSays"><span></span><b>Starting from the church bell</b></p>
     <p class="row picks" role="group" aria-label="Choose a chord"><button data-goal="major" type="button">Happy<small>A major</small></button><button data-goal="dreamy" type="button">Dreamy<small>A major 7</small></button><button data-goal="spooky" type="button">Spooky<small>A diminished</small></button></p>

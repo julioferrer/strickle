@@ -5,7 +5,7 @@ export const wait = ms => new Promise(r => setTimeout(r, ms));
 const hands = (run, pt) => {
   const tapAt = async (x, y) => { await pt('down', x, y); await wait(40); await pt('up', x, y); };
   // the workshop: where its bell stands, and the handles on its wall (which show once the bell is cut open)
-  const bell = () => run('strickle.view.frame.slice(0,2)'), grips = async () => { if (await run('!strickle.S.open&&!strickle.S.lathe')) { await tapAt(...await run(`(()=>{const r=document.getElementById('open').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`)); await wait(1100); } return run(`[...document.querySelectorAll('#marks .grip')].map(c=>{const r=c.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})`); };
+  const bell = () => run('strickle.view.frame.slice(0,2)'), grips = async () => { if (await run('!strickle.S.open')) { await tapAt(...await run(`(()=>{const r=document.getElementById('open').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`)); await wait(1100); } return run(`[...document.querySelectorAll('#marks .grip')].map(c=>{const r=c.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})`); };
   return { bell, grips, tap: async (x, y) => { await pt('down', x, y); await wait(40); await pt('up', x, y); }, drag: async (a, b, ms = 800) => { await pt('down', ...a); const n = Math.round(ms / 16); for (let i = 1; i <= n; i++) { await pt('move', a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); await wait(16); } await pt('up', ...b); },
     centre: sel => run(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`) };
 };
