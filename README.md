@@ -22,4 +22,6 @@ Working out a bell's sound from its shape is not new. Perrin, Charnley and dePon
 - Two values are matched to real bells, not worked out: how fast bronze soaks up sound, and how softly the clapper lands. The church echo in the story is made up.
 - None of these bells has been cast. What they ring is a prediction.
 
+The source code is on the [main branch](https://github.com/julioferrer/strickle), under the MIT licence.
+
 The pages include Three.js and the typefaces Hanken Grotesk and Marcellus; their licences are in [LICENSES.txt](LICENSES.txt).
