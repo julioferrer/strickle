@@ -105,13 +105,15 @@ const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4,
 
 // ---- drawing
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
+/** From asking for another bell until it strikes: the search, the bending and the last calculation. The bell says so, because the one that still hangs there is the old one. */
+const working = () => { const on = !!(S.finding || morph || S.after?.bell); if (on !== view.busy) { view.busy = on; document.body.classList.toggle('busy', on); } };
 function frame() {
   awake = false; const now = performance.now(), sol = S.sol, five = [0, 0, 0, 0, 0]; let alone = null, on = false;
   if (sol) {
     let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
     cardEls.forEach((c, i) => { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * beat(m, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (S.solo === null || S.solo === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; five[i] = S.tab === 'carillon' ? 0 : w * w; c.b.style.setProperty('--lit', five[i].toFixed(3)); if (w > 0) on = true; if (m && S.solo === c.id) alone = { m, i, w: Math.min(1, five[i]), speed: m.f / (sol.modes.find(o => o.n === 2 && !o.k)?.f || m.f) }; });
   }
-  const moving = view.draw(now, five, alone); marks(now); if (on || moving || tap) wake();
+  working(); const moving = view.draw(now, five, alone); marks(now); if (on || moving || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
 const GRIPS = [.07, .36, .68], normal = (p, t) => { const a = sample(p, Math.max(0, t - .01)), b = sample(p, Math.min(1, t + .01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; let keyed = null;
@@ -159,17 +161,17 @@ $('open').onclick = () => { if (S.sol) setOpen(!S.open); }; $('strike').onclick 
 let morph = null;
 function go(pts, D, asked, done, soft = S.fitted ? CONTACT_SOFTNESS : S.soft) {
   S.fitted = false; const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
-  const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
+  const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = Object.assign(() => { ring(); done?.(); wake(); }, { bell: true }); shape(pts); facts(); } }; step(); working();
 }
 let designer = null, job = 0;
 function ask() {                                                           // not a form: sandboxed viewers ignore those
   audio(); let notes; try { notes = parseChord($('notes').value || 'C4 E G'); if (notes.some(n => n < 24 || n > 108)) throw new Error('Strickle finds bells between C1 and C8'); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = 'C4 E G'; $('notes').blur();
-  if (designer) designer.terminate(); slideTo = null; const text = $('notes').value, me = ++job; picked(text); const was = { ...snap(S.pts) }; $('find').disabled = true;
+  if (designer) designer.terminate(); slideTo = null; const text = $('notes').value, me = ++job; picked(text); const was = { ...snap(S.pts) }; $('find').disabled = true; const found = () => { S.finding = false; $('find').disabled = false; wake(); }; S.finding = true; working(); wake();
   typed = new Map(); if (!chordName(text)) text.trim().split(/[\s,]+/).forEach((t, i) => typed.set(notes[i], noteName(notes[i]).replace(/^[^-\d]+/, t.replace(/-?\d+$/, '').replace(/#/g, '♯').replace(/^(.)(b+)$/, (_, a, b) => a + '♭'.repeat(b.length)).replace(/^./, c => c.toUpperCase()))));
   const names = notes.map(label).join(' '), bare = notes.map(m => label(m).replace(/-?\d+$/, '')), spoken = bare.length > 1 ? `${bare.slice(0, -1).join(', ')} and ${bare.at(-1)}` : bare[0]; say(`Looking for a bell that rings ${spoken}.`);
-  designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${spoken}. Try ${m.n}.`); return; } $('find').disabled = false; const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
+  designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${spoken}. Try ${m.n}.`); return; } found(); const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
     const k = r.asked[1] !== null ? 1 : r.asked.findIndex(x => x !== null), D = r.f[k] / midiToHz(r.asked[k]), kg = massOf(mesh(r.pts, D), 8700); if (grab) { S.later = () => land(); return; } land(); function land() { S.undo.push({ ...snap(S.pts), asked: was.asked, typed: was.typed }); $('undo').disabled = false; if (S.solo !== null) { S.solo = null; $('cards').classList.remove('alone'); cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); }
-    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${spoken}, but it would be heavier than any bell people ring today.` : `This bell should ring ${spoken}: the bright windows. A bell always adds others.`, r.off > 5)); } });
+    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${spoken}, but it would be heavier than any bell people ring today.` : `This bell should ring ${spoken}: the bright windows. A bell always adds others.`, r.off > 5)); } }, why => { found(); say('The solver stopped: ' + why, true); });
   designer.postMessage({ type: 'design', job: me, places: placements(notes) });
 };
 $('find').onclick = ask; $('notes').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !$('find').disabled) { e.preventDefault(); ask(); } };

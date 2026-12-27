@@ -35,7 +35,9 @@ main { position: fixed; inset: 72px 0 0; display: grid; grid-template: minmax(0,
 h1 { font: 400 clamp(30px, 2.9vw, 44px)/1.06 var(--serif); text-wrap: balance; } h2 { font: 400 20px/1.2 var(--serif); margin: 16px 0 6px; color: var(--ink); } p { text-wrap: pretty; } .fact, #been { color: var(--soft); font-size: 15px; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .stage { position: relative; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-#hang { flex: 1; min-height: 0; } .under { display: grid; justify-items: center; gap: 14px; padding: 0 20px 30px; } .tools { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center; } .tools button { min-height: 50px; border-radius: 26px; }
+#hang { flex: 1; min-height: 0; position: relative; }
+#busy { position: absolute; left: 50%; top: 53.5%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 12px 20px 12px 16px; border: 1px solid var(--line); border-radius: 24px; background: #0b0c12d9; color: var(--ink); font-size: 16px; line-height: 1; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; } .busy:not(.peal) #busy { opacity: 1; visibility: visible; } #busy i { width: 16px; height: 16px; border: 2px solid #ffffff38; border-top-color: var(--bronze); border-radius: 50%; animation: turn .8s linear infinite paused; } .busy #busy i { animation-play-state: running; } @keyframes turn { to { transform: rotate(1turn); } }
+ .under { display: grid; justify-items: center; gap: 14px; padding: 0 20px 30px; } .tools { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center; } .tools button { min-height: 50px; border-radius: 26px; }
 .say { max-width: 34rem; min-height: 3em; display: grid; align-content: end; text-align: center; font-size: 16px; line-height: 1.45; text-wrap: balance; text-shadow: 0 1px 12px #0b0c12; } .say.stop { color: var(--stop); }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; } .picks button { flex-direction: column; align-items: flex-start; gap: 5px; min-height: 58px; padding: 0 16px; border-radius: 16px; } .picks small { font-size: 13px; font-weight: 400; color: var(--soft); }
 .field { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 26px; background: #12131bb8; } .field:focus-within { border-color: var(--ink); } .field input { flex: 1; height: 42px; padding: 0 16px; border: 0; outline: 0; background: none; font-size: 16px; } .field input::placeholder { color: #a8a29d; } .field button { min-height: 42px; background: #ffffff1f; border-color: transparent; white-space: nowrap; } #prog.bad { color: var(--stop); }
@@ -74,7 +76,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
 }
 @media (max-width: 820px) and (max-height: 700px) { .atlas #atlas > p:first-of-type, .panel > div > h1 + p { font-size: 15px; } main { grid-template-rows: 40% minmax(0, 1fr); } }
 @media (min-width: 560px) and (max-height: 520px) { header { height: 48px; } .tabs { position: static; padding: 0; } main, .atlas main { inset: 48px 0 0; grid-template: minmax(0, 1fr) / 1fr 1fr; } .stage { grid-row: 1; grid-column: 2; } .panel { grid-row: 1; grid-column: 1; align-content: start; } .say { min-height: 0; } #shade { background: linear-gradient(90deg, #0b0c12f0 40%, #0b0c1200 60%); } .panel > div > h1 { font-size: 24px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } #busy i { animation: none; } }
 </style>
 </head>
 <body>
@@ -177,7 +179,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
     <div class="cards" id="cards" role="group" aria-label="The five deepest notes. Choose one to hear it alone."></div>
   </section>
   <section class="stage" id="stage" aria-label="The bell">
-    <div id="hang"></div>
+    <div id="hang"><div id="busy" aria-hidden="true"><i></i>Calculating…</div></div>
     <svg id="belfry" role="group" aria-label="The bells this tune needs, at their true sizes"></svg>
     <div class="under">
       <p class="say" id="say" role="status">Starting. If this line stays, this viewer has stopped the page: open the file in a browser instead.</p>
@@ -60967,7 +60969,7 @@ class HallView {
   draw(now, levels, alone) {
     const dt = Math.min(.05, (now - this.last) / 1000 || .016), k = this.still ? 1 : 1 - Math.exp(-dt * 9); this.last = now; let busy = false; const to = (key, v, eps = .002) => { const d = v - this[key]; if (Math.abs(d) < eps) this[key] = v; else { this[key] += d * k; busy = true; } }, peal = this.room === 'carillon';
     if (this.still) { this.o = this.open ? 1 : 0; this.metal = peal ? 0 : 1; } else for (const [key, v] of [['o', this.open ? 1 : 0], ['metal', peal ? 0 : 1]]) { const d = v - this[key]; if (d) { this[key] = Math.abs(d) < dt * 1.9 ? v : this[key] + Math.sign(d) * dt * 1.9; busy = true; } }
-    to('walk', { make: .8, carillon: .34, atlas: .5 }[this.room] ?? .8); to('light', peal ? .62 : this.open ? .6 : .85); const was = this.k; to('k', this.K, 5e-4); if (was !== this.k) this.dirty = true;
+    to('walk', { make: .8, carillon: .34, atlas: .5 }[this.room] ?? .8); to('light', peal ? .62 : this.busy ? .5 : this.open ? .6 : .85); const was = this.k; to('k', this.K, 5e-4); if (was !== this.k) this.dirty = true;
     for (const i of [0, 1]) { const d = this.aim[i] - this.look[i]; if (Math.abs(d) > .004 && !this.still) { this.look[i] += d * Math.min(1, dt * 2.4); busy = true; } } this.spin += (-this.swing * 9 - this.spin * .7) * dt; this.swing += this.spin * dt; if (this.still) this.swing = this.spin = 0; else if (Math.abs(this.swing) + Math.abs(this.spin) > .004) busy = true;
     this.alone = null; if (alone) { const d = this.movement(alone.m); this.alone = { n: alone.m.n, i: alone.i, w: alone.w, wall: d.wall, flat: d.flat }; this.phase += dt * 2.6 * alone.speed; if (alone.w > .01) busy = true; }
     if (this.dirty) { this.stage.shape(this.pts, this.k); const H = this.stage.hot; H.uFoot.value = this.lo * this.k - this.stage.half; H.uRise.value = (this.hi - this.lo) * this.k; } this.place(); this.stage.hot.uAt.value = this.strikeAt - this.home - this.yaw();
@@ -61396,13 +61398,15 @@ const clap = [[.004, 'very soft'], [.018, 'soft'], [.05, 'like real ones'], [.4,
 
 // ---- drawing
 let awake = false, grab = null, ghost = null, tap = null; const wake = () => { if (!awake) { awake = true; requestAnimationFrame(frame); } };
+/** From asking for another bell until it strikes: the search, the bending and the last calculation. The bell says so, because the one that still hangs there is the old one. */
+const working = () => { const on = !!(S.finding || morph || S.after?.bell); if (on !== view.busy) { view.busy = on; document.body.classList.toggle('busy', on); } };
 function frame() {
   awake = false; const now = performance.now(), sol = S.sol, five = [0, 0, 0, 0, 0]; let alone = null, on = false;
   if (sol) {
     let loudest = 0; for (const m of sol.play) { const r = ringing.get(key(m.n, m.k)), p = scaled(m); if (r) loudest = Math.max(loudest, r.q0 * Math.hypot(p.gr, p.gi)); }
     cardEls.forEach((c, i) => { const m = sol.modes.find(o => key(o.n, o.k) === c.id), p = m && scaled(m), a = m && loudest ? amp(c.id, now) * beat(m, now) * Math.hypot(p.gr, p.gi) / loudest : 0, w = a > 1e-3 && (S.solo === null || S.solo === c.id) ? Math.max(0, 1 + 20 * Math.log10(a) / 50) : 0; five[i] = S.tab === 'carillon' ? 0 : w * w; c.b.style.setProperty('--lit', five[i].toFixed(3)); if (w > 0) on = true; if (m && S.solo === c.id) alone = { m, i, w: Math.min(1, five[i]), speed: m.f / (sol.modes.find(o => o.n === 2 && !o.k)?.f || m.f) }; });
   }
-  const moving = view.draw(now, five, alone); marks(now); if (on || moving || tap) wake();
+  working(); const moving = view.draw(now, five, alone); marks(now); if (on || moving || tap) wake();
 }
 function outline(pts) { const a = [], b = []; for (let i = 0; i <= 60; i++) { const t = i / 60, [r, z, h] = sample(pts, t), p = sample(pts, Math.max(0, t - .002)), q = sample(pts, Math.min(1, t + .002)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = (q[1] - p[1]) / l * h / 2, nz = -(q[0] - p[0]) / l * h / 2; a.push(view.toScreen(r + nr, z + nz)); b.unshift(view.toScreen(r - nr, z - nz)); } return 'M' + [...a, ...b].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; }
 const GRIPS = [.07, .36, .68], normal = (p, t) => { const a = sample(p, Math.max(0, t - .01)), b = sample(p, Math.min(1, t + .01)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; let keyed = null;
@@ -61450,17 +61454,17 @@ $('open').onclick = () => { if (S.sol) setOpen(!S.open); }; $('strike').onclick 
 let morph = null;
 function go(pts, D, asked, done, soft = S.fitted ? CONTACT_SOFTNESS : S.soft) {
   S.fitted = false; const from = S.pts, D0 = S.D, t0 = performance.now(), T = still.matches ? 1 : 1100; S.asked = asked; if (soft !== S.soft) { S.soft = soft; $('hard').value = softToSlider(soft); hardText(); } const me = morph = { pts }; ring({ speed: .6 });
-  const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = () => { ring(); done?.(); }; shape(pts); facts(); } }; step();
+  const step = () => { if (morph !== me) return; const u = Math.min(1, (performance.now() - t0) / T), e = u * u * (3 - 2 * u); S.D = D0 * (D / D0) ** e; $('size').value = sizeToSlider(S.D); if (u < 1) { const p = from.map((a, i) => a.map((v, k) => v + (pts[i][k] - v) * e)); if (foldMargin(p, 96) > .05) shape(p, { settle: false }); facts(); requestAnimationFrame(step); } else { morph = null; S.after = Object.assign(() => { ring(); done?.(); wake(); }, { bell: true }); shape(pts); facts(); } }; step(); working();
 }
 let designer = null, job = 0;
 function ask() {                                                           // not a form: sandboxed viewers ignore those
   audio(); let notes; try { notes = parseChord($('notes').value || 'C4 E G'); if (notes.some(n => n < 24 || n > 108)) throw new Error('Strickle finds bells between C1 and C8'); } catch (x) { say(x.message + '.', true); return; } if (!$('notes').value) $('notes').value = 'C4 E G'; $('notes').blur();
-  if (designer) designer.terminate(); slideTo = null; const text = $('notes').value, me = ++job; picked(text); const was = { ...snap(S.pts) }; $('find').disabled = true;
+  if (designer) designer.terminate(); slideTo = null; const text = $('notes').value, me = ++job; picked(text); const was = { ...snap(S.pts) }; $('find').disabled = true; const found = () => { S.finding = false; $('find').disabled = false; wake(); }; S.finding = true; working(); wake();
   typed = new Map(); if (!chordName(text)) text.trim().split(/[\s,]+/).forEach((t, i) => typed.set(notes[i], noteName(notes[i]).replace(/^[^-\d]+/, t.replace(/-?\d+$/, '').replace(/#/g, '♯').replace(/^(.)(b+)$/, (_, a, b) => a + '♭'.repeat(b.length)).replace(/^./, c => c.toUpperCase()))));
   const names = notes.map(label).join(' '), bare = notes.map(m => label(m).replace(/-?\d+$/, '')), spoken = bare.length > 1 ? `${bare.slice(0, -1).join(', ')} and ${bare.at(-1)}` : bare[0]; say(`Looking for a bell that rings ${spoken}.`);
-  designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${spoken}. Try ${m.n}.`); return; } $('find').disabled = false; const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
+  designer = mk(m => { if (m.job !== me) return; if (m.type === 'try') { if (m.n > 1) say(`Looking for a bell that rings ${spoken}. Try ${m.n}.`); return; } found(); const r = m.r; if (!r) { say('No bell found. Try other notes.', true); return; }
     const k = r.asked[1] !== null ? 1 : r.asked.findIndex(x => x !== null), D = r.f[k] / midiToHz(r.asked[k]), kg = massOf(mesh(r.pts, D), 8700); if (grab) { S.later = () => land(); return; } land(); function land() { S.undo.push({ ...snap(S.pts), asked: was.asked, typed: was.typed }); $('undo').disabled = false; if (S.solo !== null) { S.solo = null; $('cards').classList.remove('alone'); cardEls.forEach(c => c.b.setAttribute('aria-pressed', 'false')); }
-    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${spoken}, but it would be heavier than any bell people ring today.` : `This bell should ring ${spoken}: the bright windows. A bell always adds others.`, r.off > 5)); } });
+    go(r.pts, D, r.asked, () => say(r.off > 5 ? `Not quite found: the closest bell is ${r.off.toFixed(0)} cents off.` : kg > 9e4 ? `This should ring ${spoken}, but it would be heavier than any bell people ring today.` : `This bell should ring ${spoken}: the bright windows. A bell always adds others.`, r.off > 5)); } }, why => { found(); say('The solver stopped: ' + why, true); });
   designer.postMessage({ type: 'design', job: me, places: placements(notes) });
 };
 $('find').onclick = ask; $('notes').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !$('find').disabled) { e.preventDefault(); ask(); } };
