@@ -1,5 +1,6 @@
 // Films the short demo: a scripted tour of the built story and workshop, picture and sound, into out/demo/strickle-demo.mp4. Needs ffmpeg.
 //   npm run build && npm run demo            film both parts and join them
+//   npm run demo -- short                    the 30-second version: strike it, let it find a shape, make your own -> strickle-demo-30.mp4
 //   npm run demo -- join                     only join what was filmed last time
 // The page is laid out at 1280 x 720 and drawn at 1920 x 1080, so its words stay readable on a phone. Sound is copied out of the page itself (Chrome is mute), and picture and sound share the wall clock.
 import { mkdirSync, rmSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'; import { open, wait } from './browser.mjs';
@@ -53,10 +54,11 @@ async function film(name, file, needs, ready, act) {
   } finally { await b.close(); }
 }
 // ---------------------------------------------------------------- the tour
-const story = () => film('story', 'index.html', ['#sound', '#strike', '[data-play="string:3"]', 'section[data-beat=again] .tones li:nth-child(5) button', '#allFive', '#waist', '[data-goal=major]', '[data-play=old]', '[data-play=new]', '#surprise', 'nav a'], async h => { await h.tap(...await h.spot('#sound')); await h.run('story.sound()'); await h.run('demo.record(story.ctx, story.out)'); await h.move([760, 560], 60); await h.run(`demo.show('demoHint', true)`); await wait(700); }, async h => {
+const story = short => film(short ? 'story-30' : 'story', 'index.html', ['#sound', '#strike', '[data-play="string:3"]', 'section[data-beat=again] .tones li:nth-child(5) button', '#allFive', '#waist', '[data-goal=major]', '[data-play=old]', '[data-play=new]', '#surprise', 'nav a'], async h => { await h.tap(...await h.spot('#sound')); await h.run('story.sound()'); await h.run('demo.record(story.ctx, story.out)'); await h.move([760, 560], 60); await h.run(`demo.show('demoHint', true)`); await wait(700); }, async h => {
   const y = (n, u) => `(() => { const x = story.beats.find(x => x.name === '${n}'); return x.top + x.span * ${u}; })()`, glide = async (n, u, ms) => { h.mark(n); await h.run(`demo.glide(${y(n, u)}, ${ms})`); };
   const cut = async (n, u) => { h.mark('cut ' + n); await h.run(`document.body.classList.add('demoCut')`); await wait(300); await h.run(`scrollTo(0, ${y(n, u)})`); await wait(150); await h.run(`document.body.classList.remove('demoCut')`); };
   await wait(500); await h.press('#strike', 800); await wait(2900); await h.run(`demo.show('demoHint', false)`);
+  if (short) { await wait(500); await cut('search', .5); await wait(900); await h.press('[data-goal=major]', 500); await wait(5400); h.mark('leave'); await h.move(await h.spot('nav a'), 600); await wait(450); return; }
   await glide('apart', .55, 1600); await wait(1200);
   await glide('string', .5, 1500); await h.press('[data-play="string:1"]', 500); await wait(1000); await h.press('[data-play="string:2"]', 300); await wait(1000); await h.press('[data-play="string:3"]', 300); await wait(1000);
   await glide('join', .5, 1300); await wait(800);
@@ -67,8 +69,8 @@ const story = () => film('story', 'index.html', ['#sound', '#strike', '[data-pla
   await glide('map', .5, 1700); await wait(400); await h.press('#surprise', 450); await wait(2300);
   h.mark('leave'); await h.move(await h.spot('nav a'), 700); await wait(500);
 });
-const shop = () => film('shop', 'strickle.html', ['#strike', '#chips button:nth-child(3)'], async h => { await h.tap(...await h.spot('#strike')); await wait(700); await h.run('demo.record(strickle.ctx, strickle.node)'); await h.run('strickle.node.port.postMessage({ hush: { slots: null, when: 0, rate: 30 } })'); await h.move([760, 640], 60); await wait(1500); }, async h => {
-  await wait(700); await h.press('#chips button:nth-child(3)', 700); await wait(4600);
+const shop = short => film(short ? 'shop-30' : 'shop', 'strickle.html', ['#strike', '#chips button:nth-child(3)', '#chips button:nth-child(4)'], async h => { await h.tap(...await h.spot('#strike')); await wait(700); await h.run('demo.record(strickle.ctx, strickle.node)'); await h.run('strickle.node.port.postMessage({ hush: { slots: null, when: 0, rate: 30 } })'); await h.move([760, 640], 60); await wait(1500); }, async h => {
+  await wait(700); await h.press('#chips button:nth-child(3)', 700); await wait(4600); if (short) { await h.press('#chips button:nth-child(4)', 400); await wait(4900); }
   h.mark('end card'); await h.run(`demo.show('demoEnd', true)`); await wait(600); await h.run(`document.querySelector('#strike').click()`); await wait(4000);
 });
 // ---------------------------------------------------------------- joining
@@ -77,15 +79,15 @@ function even(c) {
   const dir = join(c.dir, 'even'); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); const slot = []; c.times.forEach((t, i) => { slot[Math.round(t * 60)] = i; }); let last = 0;
   for (let k = 0; k < slot.length; k++) { last = slot[k] ?? last; symlinkSync(`../${String(last + 1).padStart(5, '0')}.jpg`, join(dir, `${String(k + 1).padStart(5, '0')}.jpg`)); } return join(dir, '%05d.jpg');
 }
-function assemble() {
-  const clips = ['story', 'shop'].map(n => ({ dir: join(OUT, n), ...JSON.parse(readFileSync(join(OUT, n, 'clip.json'))) })), long = clips[0].long + clips[1].long - FADE, out = join(OUT, 'strickle-demo.mp4');
+function assemble(names, file) {
+  const clips = names.map(n => ({ dir: join(OUT, n), ...JSON.parse(readFileSync(join(OUT, n, 'clip.json'))) })), long = clips[0].long + clips[1].long - FADE, out = join(OUT, file);
   const inputs = clips.flatMap(c => ['-framerate', '60', '-i', even(c), '-f', 'f32le', '-ar', String(c.rate), '-ac', '2', '-i', join(c.dir, 'sound.f32')]);
   const v = clips.map((c, i) => `[${2 * i}:v]scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p,setsar=1,settb=1/60[v${i}]`), a = clips.map((c, i) => `[${2 * i + 1}:a]atrim=start=${c.skip.toFixed(4)}:duration=${c.long.toFixed(4)},asetpts=PTS-STARTPTS,aresample=48000[a${i}]`);
   const graph = [...v, ...a, `[v0][v1]xfade=fade:duration=${FADE}:offset=${(clips[0].long - FADE).toFixed(4)},fade=out:st=${(long - .5).toFixed(3)}:d=0.5,format=yuv420p[v]`, `[a0][a1]acrossfade=d=${FADE}:c1=tri:c2=tri,volume=GAIN,alimiter=limit=.89:level=0,afade=out:st=${(long - 1.4).toFixed(3)}:d=1.4[a]`].join(';');
   const run = (args, gain) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', graph.replace('GAIN', gain), ...args], { stdio: ['ignore', 'inherit', 'inherit'] }), heard = clips.map(c => { const b = readFileSync(join(c.dir, 'sound.f32')), f = new Float32Array(b.buffer, b.byteOffset, b.length >> 2); let m = 0; for (const x of f) m = Math.max(m, Math.abs(x)); return m; });
-  console.log('loudest in each part', heard.map(x => x.toFixed(3)).join(', ')); const gain = Math.min(4, .65 / Math.max(...heard));
+  console.log('loudest in each part', heard.map(x => x.toFixed(3)).join(', ')); const gain = Math.min(4, (short ? .88 : .65) / Math.max(...heard)) /* both come out near -14 LUFS */;
   run(['-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-profile:v', 'high', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-map_metadata', '-1', out], gain.toFixed(3));
   console.log(out, long.toFixed(1) + ' s', 'gain', gain.toFixed(2));
 }
-const want = process.argv.slice(2), all = !want.length;
-if (all || want.includes('story')) await story(); if (all || want.includes('shop')) await shop(); assemble();
+const want = process.argv.slice(2), short = want.includes('short'), both = !want.some(w => ['story', 'shop', 'join'].includes(w));
+if (both || want.includes('story')) await story(short); if (both || want.includes('shop')) await shop(short); assemble(short ? ['story-30', 'shop-30'] : ['story', 'shop'], short ? 'strickle-demo-30.mp4' : 'strickle-demo.mp4');
