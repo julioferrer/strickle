@@ -1,0 +1,3 @@
+# Built or third-party files: left out of the language count
+dist/** linguist-generated
+vendor/** linguist-vendored
