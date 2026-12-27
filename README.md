@@ -2,8 +2,8 @@
 
 **There is a chord inside every bell.** A scrolling story about why bells sound the way they do, for curious people with no physics background, and a workshop where you can make your own.
 
-- [The story](https://julioferrer.github.io/strikle/)
-- [The workshop](https://julioferrer.github.io/strikle/strickle.html)
+- [The story](https://julioferrer.github.io/strickle/)
+- [The workshop](https://julioferrer.github.io/strickle/strickle.html)
 
 ![A bronze bell in a dim cathedral](card.png)
 
